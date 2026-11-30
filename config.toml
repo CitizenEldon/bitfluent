@@ -1,0 +1,61 @@
+# prompt_revision settings. Override any of these in
+# ~/Library/Application Support/prompt-revision/config.toml (same layout).
+
+[service]
+host = "127.0.0.1"
+port = 47613
+timeout_s = 90
+
+# API keys: 1Password secret references, read once by the service with the 1Password CLI into its
+# own memory. Put your real references (and a different CLI path, if any) in the override file.
+[onepassword]
+cli = "op"
+
+[keys]
+anthropic = "op://Private/Anthropic API Key/credential"
+openai = "op://Private/OpenAI API Key/credential"
+google = "op://Private/Google Gemini API Key/credential"
+
+# Rewriter per target lab. Gemini 4 Neon at low thinking for every lab (user chose Neon on
+# 2026-11-30 to replace Argon, whose price doubles after that date). Low because medium, high and
+# xhigh gave no visibly better rewrites on 8 dictations but took 8-40 s longer. Expect ~10-16 s.
+# Fast, cheap alternative: gpt-6.1-terra.
+[rewriter.anthropic]
+model = "gemini-4-neon"
+effort = "low"
+
+[rewriter.openai]
+model = "gemini-4-neon"
+effort = "low"
+
+[rewriter.google]
+model = "gemini-4-neon"
+effort = "low"
+
+[rewriter.other]
+model = "gemini-4-neon"
+effort = "low"
+
+[anthropic]
+cache_ttl = "1h"  # "5m" or "1h"; 1h suits bursty use (SPEC §5)
+
+# Guidance comes from the prompting-guides pack (verbatim lab pages, kept current by its own watcher).
+# Per target the rewriter uses: the `core` pages of the target's lab, pages specific to the target
+# model, and pages for the surface it's typed into (ChatGPT, Codex, Claude Code, Antigravity, ...).
+# Effort, image, video and audio pages are never used for rewrites. Labs with no pages get neutral.md.
+[guidance]
+pack = "~/.agents/skills/prompting-guides"
+# Left out of rewrites (still in the skill): API migration checklists, and pages about setting up
+# instruction files, memory or prompt libraries rather than wording a prompt.
+exclude = ['^migration-guide', 'memory$', 'prompt-library$', 'agents-md$', '-rules$', 'gemini-md$',
+           '^muse-code-', 'rethinking-skills', 'cookbook$']
+
+[guidance.core]
+anthropic = ["claude-prompting-best-practices"]
+openai = ["prompt-engineering", "prompting", "reasoning-best-practices"]
+google = ["prompting-strategies", "latest-model"]
+xai = ["best-practices"]
+meta = ["choose-a-model"]
+qwen = ["prompt-engineering-guide"]
+moonshot = ["prompt-best-practice"]
+zai = ["prompt-engineering-general-zh"]

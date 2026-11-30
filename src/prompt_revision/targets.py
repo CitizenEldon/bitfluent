@@ -1,0 +1,226 @@
+"""Work out which lab and model a prompt is going to, from where the user typed it (SPEC §2)."""
+
+import json
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+
+
+@dataclass
+class Surface:
+    bundle_id: str = ""
+    app_name: str = ""
+    url: str = ""
+    terminal_process: str = ""  # agent CLI on the front terminal tab, e.g. "claude"
+    app_mode: str = ""  # "codex" (ChatGPT app's Codex mode) or "code" (Claude app's Code tab)
+
+
+@dataclass
+class Target:
+    lab: str  # anthropic | openai | google | xai | meta | qwen | moonshot | zai | deepseek | minimax | other
+    model: str  # display name used in the rewrite core, e.g. "Claude Opus 5.5"
+    model_key: str  # model id as the guidance pack names it, e.g. "claude-opus-5-5"; "@alias"; or ""
+    surface: str  # human description, e.g. "the Claude desktop app"
+    surface_tag: str = ""  # chatgpt, codex, claude-code, antigravity, gemini-app, ... (guidance "surfaces")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+# Display names for model ids. "@name" ids are product aliases (ChatGPT "Latest", Gemini "Auto") that
+# the guidance pack resolves from the labs' own help pages; see guidance.apply_aliases.
+MODEL_NAMES = {
+    "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5",
+    "claude-haiku-5-5": "Claude Haiku 5.5", "claude-fable-5-2": "Claude Fable 5.2",
+    "claude-mythos-5-2": "Claude Mythos 5.2",
+    "gpt-6.2-astra": "GPT-6.2 Astra", "gpt-6.2-sol": "GPT-6.2 Sol", "gpt-6-astra": "GPT-6 Astra",
+    "gpt-6-sol": "GPT-6 Sol", "gpt-6-luna": "GPT-6 Luna", "gpt-6.1-sol": "GPT-6.1 Sol",
+    "gpt-6.1-terra": "GPT-6.1 Terra", "gpt-5.6-sol": "GPT-5.6 Sol", "gpt-5.6-luna": "GPT-5.6 Luna",
+    "gemini-4-carbon": "Gemini 4 Carbon", "gemini-4-neon": "Gemini 4 Neon", "gemini-4-argon": "Gemini 4 Argon",
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen", "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "grok-4.7": "Grok 4.7", "muse-wonder": "Muse Wonder", "muse-spark": "Muse Spark 1.3",
+    "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "glm-5.3": "GLM-5.3", "glm-5.4": "GLM-5.4",
+    "deepseek-flash": "DeepSeek V4.1 Flash", "MiniMax-M3.1-Flash": "MiniMax M3.1 Flash",
+}
+
+# Default target when no picker label is readable: by surface tag first, then by lab.
+# A model the user has configured for a terminal agent wins over these (configured_model()).
+DEFAULT_BY_TAG = {
+    "chatgpt": "@chatgpt-latest",  # ChatGPT Chat "Latest" (help.openai.com 20001354)
+    "chatgpt-work": "gpt-6.2-sol",  # Work defaults to Sol (learn.chatgpt.com GPT-6.2 page)
+    "codex": "gpt-6.2-sol",
+    "gemini-app": "@gemini-app-auto",  # Gemini app "Auto" (support.google.com/gemini 18648722)
+    "antigravity": "gemini-4-neon",
+    "gemini-cli": "gemini-4-neon",
+}
+DEFAULT_BY_LAB = {
+    "anthropic": ("Claude Opus 5.5", "claude-opus-5-5"),
+    "openai": ("GPT-6.2 Sol", "gpt-6.2-sol"),
+    "google": ("Gemini 4 Neon", "gemini-4-neon"),
+    # Consumer chat sites whose default model isn't documented: the lab's general guidance only.
+    "xai": ("Grok", ""), "meta": ("Meta AI", ""), "qwen": ("Qwen", ""), "moonshot": ("Kimi", ""),
+    "zai": ("GLM", ""), "deepseek": ("DeepSeek", ""), "minimax": ("MiniMax", ""),
+    "other": ("an AI assistant", ""),
+}
+DEFAULT_MODEL = DEFAULT_BY_LAB  # kept for callers of the old name
+
+AGENT = "a coding agent that can read and change the user's files"
+
+# bundle id -> (lab, description, surface tag)
+APPS = {
+    "com.anthropic.claudefordesktop": ("anthropic", "the Claude desktop app", "claude-app"),
+    "com.openai.codex": ("openai", "the ChatGPT desktop app", "chatgpt"),
+    "com.openai.chat": ("openai", "the ChatGPT desktop app", "chatgpt"),
+    "com.google.antigravity": ("google", f"Google Antigravity ({AGENT})", "antigravity"),
+}
+
+HOSTS = {
+    "claude.ai": ("anthropic", "claude.ai in a web browser", "claude-app"),
+    "chatgpt.com": ("openai", "chatgpt.com in a web browser", "chatgpt"),
+    "chat.openai.com": ("openai", "chatgpt.com in a web browser", "chatgpt"),
+    "gemini.google.com": ("google", "the Gemini web app", "gemini-app"),
+    "aistudio.google.com": ("google", "Google AI Studio in a web browser", "api"),
+    "grok.com": ("xai", "grok.com in a web browser", "chat"),
+    "meta.ai": ("meta", "meta.ai in a web browser", "chat"),
+    "chat.qwen.ai": ("qwen", "Qwen Chat in a web browser", "chat"),
+    "kimi.com": ("moonshot", "Kimi in a web browser", "chat"),
+    "chat.z.ai": ("zai", "Z.ai Chat in a web browser", "chat"),
+    "chat.deepseek.com": ("deepseek", "DeepSeek Chat in a web browser", "chat"),
+    "agent.minimax.io": ("minimax", "MiniMax Agent in a web browser", "chat"),
+}
+
+TERMINAL_AGENTS = {
+    "claude": ("anthropic", f"Claude Code in a terminal ({AGENT})", "claude-code"),
+    "codex": ("openai", f"the Codex CLI in a terminal ({AGENT})", "codex"),
+    "agy": ("google", f"the Antigravity CLI (agy) in a terminal ({AGENT})", "antigravity"),
+    "gemini": ("google", f"the Gemini CLI in a terminal ({AGENT})", "gemini-cli"),
+    "grok": ("xai", f"Grok Build in a terminal ({AGENT})", "grok-build"),
+    "muse": ("meta", f"Muse Code in a terminal ({AGENT})", "muse-code"),
+}
+APP_MODES = {
+    ("com.openai.codex", "codex"): (f"Codex in the ChatGPT desktop app ({AGENT})", "codex"),
+    ("com.anthropic.claudefordesktop", "code"): (f"Claude Code in the Claude desktop app ({AGENT})", "claude-code"),
+}
+
+# Picker labels -> model id. Matched case-insensitively, first match wins.
+ANTHROPIC_LABELS = [
+    (r"opus\s*5\.5", "claude-opus-5-5"), (r"sonnet\s*5\.5", "claude-sonnet-5-5"),
+    (r"haiku\s*5\.5", "claude-haiku-5-5"), (r"fable\s*5\.2", "claude-fable-5-2"),
+    (r"mythos\s*5\.2", "claude-mythos-5-2"), (r"\bopus\b", "claude-opus-5-5"),
+    (r"\bsonnet\b", "claude-sonnet-5-5"), (r"\bhaiku\b", "claude-haiku-5-5"), (r"\bfable\b", "claude-fable-5-2"),
+]
+OPENAI_LABELS = [
+    # ChatGPT's newer picker: "GPT-6.2" / "Latest" at Instant..Extra High is GPT-6.2 Sol; Codex and
+    # Work offer GPT-6.2 Astra and Sol. The older picker's "GPT-6" levels are GPT-6 Sol, and
+    # "6 Pro" is GPT-6 Pro, powered by GPT-6 Astra (help.openai.com, checked 2026-11-30).
+    (r"gpt-?6\.2\s*astra", "gpt-6.2-astra"), (r"gpt-?6\.2", "gpt-6.2-sol"),
+    (r"gpt-?6\.1\s*sol", "gpt-6.1-sol"), (r"gpt-?6\.1\s*terra", "gpt-6.1-terra"),
+    (r"gpt-?5\.6\s*luna", "gpt-5.6-luna"), (r"gpt-?5\.6", "gpt-5.6-sol"),
+    (r"gpt-?6\s*(astra|pro)|\b6 pro\b", "gpt-6-astra"), (r"gpt-?6\s*sol", "gpt-6-sol"),
+    (r"\bluna\b", "gpt-6-luna"), (r"\bastra\b", "gpt-6.2-astra"), (r"\bterra\b", "gpt-6.1-terra"),
+    (r"\bsol\b", "gpt-6.2-sol"), (r"\blatest\b", "@chatgpt-latest"), (r"gpt-?6", "gpt-6-sol"),
+]
+GOOGLE_LABELS = [
+    (r"hydrogen", "gemini-4-hydrogen"), (r"argon", "gemini-4-argon"), (r"\bneon\b", "gemini-4-neon"),
+    (r"carbon", "gemini-4-carbon"), (r"3\.8\s*flash|\bflash\b", "gemini-3.8-flash"), (r"\bauto\b", "@gemini-app-auto"),
+]
+LABELS = {
+    "anthropic": ANTHROPIC_LABELS, "openai": OPENAI_LABELS, "google": GOOGLE_LABELS,
+    "xai": [(r"grok\s*4\.7", "grok-4.7")],
+    "meta": [(r"wonder", "muse-wonder"), (r"spark", "muse-spark")],
+    "qwen": [(r"qwen\s*4", "qwen4-max")],
+    "moonshot": [(r"k3\.1", "kimi-k3.1-pro")],
+    "zai": [(r"glm-?5\.4", "glm-5.4"), (r"glm-?5\.3", "glm-5.3")],
+    "deepseek": [(r"v4\.1|flash", "deepseek-flash")],
+    "minimax": [(r"m3\.1", "MiniMax-M3.1-Flash")],
+}
+
+
+def configured_model(tag: str) -> str:
+    """The model a terminal agent is configured to use, from its own settings file ('' if unknown)."""
+    home = Path.home()
+    try:
+        if tag == "codex":
+            m = re.search(r'^\s*model\s*=\s*"([^"]+)"', (home / ".codex" / "config.toml").read_text(), re.M)
+            return m.group(1) if m else ""
+        if tag == "claude-code":
+            return json.loads((home / ".claude" / "settings.json").read_text()).get("model", "")
+    except (OSError, ValueError):
+        return ""
+    return ""
+
+
+def _host(url: str) -> str:
+    try:
+        host = urlparse(url if "://" in url else f"https://{url}").hostname or ""
+    except ValueError:
+        return ""
+    return host.removeprefix("www.")
+
+
+def _match_host(host: str) -> tuple[str, str, str] | None:
+    for known, value in HOSTS.items():
+        if host == known or host.endswith("." + known):
+            return value
+    return None
+
+
+def detect_lab(surface: Surface) -> tuple[str, str, str, str]:
+    """Return (lab, surface description, surface tag, host)."""
+    if surface.terminal_process:
+        proc = surface.terminal_process.rsplit("/", 1)[-1].lower()
+        if proc in TERMINAL_AGENTS:
+            lab, desc, tag = TERMINAL_AGENTS[proc]
+            return lab, desc, tag, ""
+    if surface.url:
+        host = _host(surface.url)
+        hit = _match_host(host)
+        if hit:
+            return hit[0], hit[1], hit[2], host
+        if host:
+            return "other", f"{host} in a web browser", "chat", host
+    bundle = surface.bundle_id.lower()
+    if surface.bundle_id in APPS:
+        lab, desc, tag = APPS[surface.bundle_id]
+        desc, tag = APP_MODES.get((surface.bundle_id, surface.app_mode), (desc, tag))
+        return lab, desc, tag, ""
+    if "gemini" in bundle or surface.app_name.lower() == "gemini":
+        return "google", "the Gemini desktop app", "gemini-app", ""
+    if "anthropic" in bundle:
+        return "anthropic", "the Claude desktop app", "claude-app", ""
+    if "openai" in bundle:
+        return "openai", "the ChatGPT desktop app", "chatgpt", ""
+    name = surface.app_name or "a chat app"
+    return "other", name if name.startswith("the ") else f"{name}", "chat", ""
+
+
+def model_from_label(lab: str, label: str) -> str | None:
+    text = (label or "").lower()
+    for pattern, model_id in LABELS.get(lab, []):
+        if re.search(pattern, text):
+            return model_id
+    return None
+
+
+def _target(lab: str, model_id: str, desc: str, tag: str) -> Target:
+    name = MODEL_NAMES.get(model_id) or (DEFAULT_BY_LAB[lab][0] if not model_id or model_id.startswith("@") else model_id)
+    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag)
+
+
+def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> Target:
+    lab, desc, tag, host = detect_lab(surface)
+    if lab_override and lab_override != lab:
+        lab, tag = lab_override, ""  # the surface says nothing about this lab's products
+    if lab not in DEFAULT_BY_LAB:
+        lab = "other"
+    picked = model_from_label(lab, model_label)
+    if picked:
+        return _target(lab, picked, desc, tag)
+    configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
+    if configured and configured in MODEL_NAMES:
+        return _target(lab, configured, desc, tag)
+    if tag in DEFAULT_BY_TAG:
+        return _target(lab, DEFAULT_BY_TAG[tag], desc, tag)
+    name, model_id = DEFAULT_BY_LAB[lab]
+    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag)

@@ -1,0 +1,23 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Swift helper build output
+helpers/**/.build/
+bin/
+
+
+# Private data: dictations, eval inputs and outputs
+eval/data/
+eval/runs/
+eval/reports/
+
+.DS_Store
+
+# Owner-only notes and tools (not published)
+CLAUDE.md
+TASK.md
+eval/local/

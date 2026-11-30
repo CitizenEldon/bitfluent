@@ -1,0 +1,24 @@
+[project]
+name = "prompt-revision"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.8.0",
+    "beautifulsoup4>=4.15.0",
+    "google-genai>=3.3.0",
+    "markdownify>=1.2.3",
+    "openai>=3.51.0",
+]
+
+[project.scripts]
+prompt-revision = "prompt_revision:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
