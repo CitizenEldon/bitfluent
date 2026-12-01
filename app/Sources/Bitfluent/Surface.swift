@@ -3,7 +3,7 @@ import AppKit
 /// Works out where the prompt is being typed: chat app and mode, browser URL, or terminal agent (SPEC §2).
 nonisolated enum SurfaceDetector {
     enum Browser { case safari, chromium, firefox }
-    enum Terminal { case terminal, iterm, other }
+    enum Terminal { case terminal, iterm, ghostty, other }
 
     static let browsers: [String: Browser] = [
         "com.apple.Safari": .safari,
@@ -17,7 +17,7 @@ nonisolated enum SurfaceDetector {
     static let terminals: [String: Terminal] = [
         "com.apple.Terminal": .terminal,
         "com.googlecode.iterm2": .iterm,
-        "com.mitchellh.ghostty": .other,
+        "com.mitchellh.ghostty": .ghostty,
         "dev.warp.Warp-Stable": .other,
         "net.kovidgoyal.kitty": .other,
         "com.github.wez.wezterm": .other,
@@ -100,10 +100,11 @@ nonisolated enum SurfaceDetector {
         switch terminal {
         case .terminal: tty = await applescript("tell application \"Terminal\" to return tty of selected tab of front window")
         case .iterm: tty = await applescript("tell application \"iTerm2\" to return tty of current session of current window")
+        case .ghostty: tty = await applescript("tell application id \"com.mitchellh.ghostty\" to return tty of focused terminal of selected tab of front window")
         case .other: break
         }
         if let found = await agent(onTTY: tty) { return found }
-        // No per-tab TTY (Ghostty and others): look at the window title, then at the app's children.
+        // No per-tab TTY (older Ghostty and others): look at the window title, then at the app's children.
         let title = (window?.string(kAXTitleAttribute) ?? "").lowercased()
         if let named = agents.sorted().first(where: title.contains) { return named }
         var children: [String: [String]] = [:]

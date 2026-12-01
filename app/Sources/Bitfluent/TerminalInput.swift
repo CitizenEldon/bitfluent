@@ -112,6 +112,13 @@ enum TerminalInput {
         let end = start.flatMap { s in (s..<lines.count).last { squeeze(lines[$0]).contains(tail) } } ?? start
         let below = end.map { Array(lines[($0 + 1)...]) } ?? Array(lines.suffix(12))
         let above = start.map { Array(lines[max(0, $0 - 3)..<$0].reversed()) } ?? []
+        // An agent's own "mode · model" line just under its input (OpenCode: "Build · Big Pickle OpenCode"),
+        // used when no known model is on screen: the engine rewrites for an unknown model with general guidance.
+        var modeLine: String?
+        for line in below.prefix(3) where modeLine == nil {
+            let text = line.trimmingCharacters(in: CharacterSet(charactersIn: " │┃|\t─━"))
+            if text.contains("·"), text.count <= 60 { modeLine = text }
+        }
         for line in below + above {
             let text = line.trimmingCharacters(in: CharacterSet(charactersIn: " │┃|\t─━"))
             let range = NSRange(text.startIndex..., in: text)
@@ -124,8 +131,8 @@ enum TerminalInput {
             Log.app.info("terminal model: \(label, privacy: .public)")
             return label
         }
-        Log.app.info("terminal model: none on screen")
-        return nil
+        Log.app.info("terminal model: \(modeLine.map { "unknown, \($0)" } ?? "none on screen", privacy: .public)")
+        return modeLine
     }
 
     /// Model ids as agents print them ("claude-opus-5-5", "gpt-6.2-sol", "grok-4.7").

@@ -270,7 +270,9 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
     picked = exact[1] if exact and exact[0] == lab else model_from_label(lab, model_label)
     if picked:
         return _target(lab, picked, desc, tag, "label")
-    if tag in MULTI_LAB and (found := lab_and_model_from_label(model_label)):
+    # Any lab's model: on surfaces that run several labs, and where the lab is unknown (a terminal
+    # whose agent wasn't identified still shows "GPT-6.2-Astra xhigh" on screen).
+    if (tag in MULTI_LAB or lab == "other") and (found := lab_and_model_from_label(model_label)):
         return _target(found[0], found[1], desc, tag, "label")
     configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
     if tag == "opencode" and "/" in configured:  # OpenCode: "anthropic/claude-opus-5-5" picks the lab too
@@ -278,6 +280,10 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
         lab = {"anthropic": "anthropic", "openai": "openai", "google": "google", "xai": "xai"}.get(provider, lab)
     if configured and configured in MODEL_NAMES:
         return _target(lab, configured, desc, tag, "configured")
+    if lab == "other" and model_label.strip():
+        # A model name Bitfluent doesn't know (OpenCode's "Big Pickle"): general guidance, no question.
+        name, model_id = DEFAULT_BY_LAB["other"]
+        return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag, source="label")
     if tag in DEFAULT_BY_TAG:
         return _target(lab, DEFAULT_BY_TAG[tag], desc, tag, "default")
     name, model_id = DEFAULT_BY_LAB[lab]

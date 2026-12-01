@@ -295,7 +295,11 @@ final class Rewriter {
             {
                 candidates.insert(candidates.remove(at: index), at: 0)
             }
-            if Preferences.askFirst, !candidates.isEmpty {
+            if candidates.count == 1 {  // one model to offer: use it without asking
+                request.modelKey = candidates[0].id
+                targetName = candidates[0].name
+            } else if Preferences.askFirst, !candidates.isEmpty {
+                if Task.isCancelled { return }  // Esc pressed while the target was being looked up
                 guard let choice = await ask(candidates, at: spot) else {
                     return show(.init(icon: .restored, text: "Stopped. Your text is unchanged."), at: spot, for: 1.5)
                 }
