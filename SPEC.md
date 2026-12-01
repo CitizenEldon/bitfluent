@@ -49,6 +49,8 @@ Detect the lab and the **surface** (where the prompt is typed) from the app, URL
 | Black Forest Labs (FLUX, image) | the FLUX Playground: dashboard.bfl.ai, playground.bfl.ai | FLUX.2 [pro], FLUX 3 … | FLUX; image targets use BFL's text-to-image guides and `prompts/rewrite_image.md` |
 | Other | anything else | — | Lab-neutral guidance (`guidance/neutral.md`) |
 
+In a terminal, the model an agent shows on screen (its status lines below the input, else the three lines above) is read like a picker label and wins over the agent's config file.
+
 ### 3. Guidance
 - **Source:** the `prompting-guides` pack (`~/.agents/skills/prompting-guides`), built and kept current by the separate `~/Developer/prompting-guides` tool. The pack holds the labs' pages verbatim plus `index.json` with each page's kind, models and surfaces. The rewriter only reads it, and re-reads it when the watcher updates it. No hand distillation.
 - **Selection per target** (`config.toml` `[guidance]`): the lab's `core` pages, plus pages specific to the target model, plus pages for the target's surface. Effort, image, video and audio pages are never used, nor are those matching `exclude` (migration checklists, instruction-file and memory setup). Labs with no pages get `guidance/neutral.md`. Typical size: 80–165k characters (~20–40k tokens).

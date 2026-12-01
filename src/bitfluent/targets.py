@@ -226,13 +226,20 @@ MODEL_ID_LABS = (("claude-", "anthropic"), ("gpt-", "openai"), ("gemini-", "goog
                  ("deepseek-", "deepseek"), ("minimax-", "minimax"), ("flux-", "bfl"))
 
 
-def lab_and_model_from_label(label: str) -> tuple[str, str] | None:
-    """For surfaces that run any lab's models: a known model id in the label, else any lab's picker words."""
+def model_id_in(label: str) -> tuple[str, str] | None:
+    """A known model id written out in the label ("gpt-6.2-astra", "claude-opus-5-5"), with its lab."""
     text = (label or "").lower()
     for model_id in sorted(MODEL_NAMES, key=len, reverse=True):
         if re.search(rf"(?<![\w.-]){re.escape(model_id.lower())}(?![\w.-])", text):
             lab = next((lab for prefix, lab in MODEL_ID_LABS if model_id.lower().startswith(prefix)), "other")
             return lab, model_id
+    return None
+
+
+def lab_and_model_from_label(label: str) -> tuple[str, str] | None:
+    """For surfaces that run any lab's models: a known model id in the label, else any lab's picker words."""
+    if found := model_id_in(label):
+        return found
     for lab in LABELS:
         picked = model_from_label(lab, label)
         if picked:
@@ -259,7 +266,8 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
         lab, tag = lab_override, ""  # the surface says nothing about this lab's products
     if lab not in DEFAULT_BY_LAB:
         lab = "other"
-    picked = model_from_label(lab, model_label)
+    exact = model_id_in(model_label)
+    picked = exact[1] if exact and exact[0] == lab else model_from_label(lab, model_label)
     if picked:
         return _target(lab, picked, desc, tag, "label")
     if tag in MULTI_LAB and (found := lab_and_model_from_label(model_label)):

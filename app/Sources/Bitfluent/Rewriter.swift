@@ -110,7 +110,27 @@ final class Rewriter {
 
     func pasteLast() {
         guard !busy, let last else { return NSSound.beep() }
-        run { await Clipboard.paste(last.rewrite) }
+        run {
+            await Clipboard.paste(last.rewrite)
+            await self.logReadBack("paste last", expected: last.rewrite)
+        }
+    }
+
+    /// Logs whether the front text box or terminal input now holds `expected` (lengths and yes/no, not the text),
+    /// so a test can check undo and paste from the log alone.
+    private func logReadBack(_ action: String, expected: String) async {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard let app = NSWorkspace.shared.frontmostApplication else { return }
+        var seen: String?
+        if SurfaceDetector.terminals[app.bundleIdentifier ?? ""] != nil {
+            seen = await TerminalInput.screen(of: app).flatMap(TerminalInput.input(in:))
+        } else {
+            seen = Access.focusedElement(of: app)?.value
+        }
+        let squeeze = { (s: String) in s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let (have, want) = (squeeze(seen ?? ""), squeeze(expected))
+        let verdict = seen == nil ? "unreadable" : have == want ? "exactly" : have.contains(want) ? "contains it" : "no"
+        Log.app.info("\(action, privacy: .public) read back: \(have.count) chars, expected \(want.count); holds the expected text: \(verdict, privacy: .public)")
     }
 
     private var current: Task<Void, Never>?
@@ -244,8 +264,8 @@ final class Rewriter {
             }
         }
         var label = await context.pickerLabel(pid: app.processIdentifier)
-        if label.isEmpty, surface.terminalProcess == "hermes", let screen = capture.screen {
-            label = TerminalInput.modelID(in: screen) ?? ""  // Hermes shows its model id in its footer
+        if label.isEmpty, capture.isTerminal, let screen = capture.screen, let input = capture.terminalInput {
+            label = TerminalInput.modelLabel(in: screen, input: input) ?? ""  // the agent's own status line beats its config
         }
         Log.app.info("""
             capture in \(bundleID, privacy: .public): box \(capture.element?.role ?? "none", privacy: .public), \
@@ -276,7 +296,9 @@ final class Rewriter {
                 candidates.insert(candidates.remove(at: index), at: 0)
             }
             if Preferences.askFirst, !candidates.isEmpty {
-                guard let choice = await ask(candidates, at: spot) else { return capsule.hide() }
+                guard let choice = await ask(candidates, at: spot) else {
+                    return show(.init(icon: .restored, text: "Stopped. Your text is unchanged."), at: spot, for: 1.5)
+                }
                 request.modelKey = choice.id
                 targetName = choice.name
                 UserDefaults.standard.set(choice.id, forKey: "lastChoice." + appKey)
@@ -470,6 +492,10 @@ final class Rewriter {
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3]
         for (index, candidate) in direct.enumerated() { keys.append((Shortcut(digits[index], 0), { self.choose(candidate) })) }
         if !more.isEmpty { keys.append((Shortcut(digits[direct.count], 0), openMore)) }
+        // Esc can be registered once only: the question takes it from the rewrite's cancel key and gives it back.
+        let holdsEsc = Hotkeys.shared.isSet("busy")
+        if holdsEsc { Hotkeys.shared.clear("busy") }
+        defer { if holdsEsc { Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })]) } }
         Hotkeys.shared.set("ask", keys)  // caught only while the capsule is asking
 
         let timeout = Task {
@@ -485,6 +511,7 @@ final class Rewriter {
         guard let waiting = pendingChoice else { return }
         pendingChoice = nil
         Hotkeys.shared.clear("ask")
+        Log.app.info("model question: \(candidate?.name ?? "dismissed", privacy: .public)")
         waiting.resume(returning: candidate)
     }
 
@@ -502,7 +529,10 @@ final class Rewriter {
 
     private func putOriginalBack() async {
         if let last {
-            if await putBack(last) { show(.init(icon: .restored, text: "Original restored"), at: place(for: last.capture), for: 2.5) }
+            if await putBack(last) {
+                show(.init(icon: .restored, text: "Original restored"), at: place(for: last.capture), for: 2.5)
+                await logReadBack("undo", expected: last.original)
+            }
             return
         }
         guard let entry = try? await engine.history(limit: 1).first else { return NSSound.beep() }

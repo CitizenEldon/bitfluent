@@ -154,6 +154,8 @@ final class Hotkeys {
     }
 
     func clear(_ group: String) { set(group, []) }
+
+    func isSet(_ group: String) -> Bool { !(refs[group] ?? []).isEmpty }
 }
 
 /// A button that shows a shortcut and records a new one when clicked.

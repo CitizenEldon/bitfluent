@@ -106,8 +106,8 @@ nonisolated enum Access {
     }
 
     // Words that appear in model pickers (SPEC §2), matched as whole words.
-    private static let pickerWords = try! NSRegularExpression(
-        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ \d.]*)\b"#)
+    static let pickerWords = try! NSRegularExpression(
+        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ \d.]*|Wonder|Spark|Qwen\d*[ \w]*|Kimi[ \w.]*|GLM-[\d.]+)\b"#)
 
     static func pickerLabel(_ text: String?) -> String? {
         guard let text, !text.isEmpty, text.utf16.count <= 60,

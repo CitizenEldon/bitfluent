@@ -99,18 +99,39 @@ enum TerminalInput {
         return nil
     }
 
-    /// The last model id ("claude-opus-5-5", "gpt-6.2-sol") in the screen's bottom lines, for agents
-    /// that show their model in a footer.
-    static func modelID(in screen: String) -> String? {
-        let bottom = screen.split(separator: "\n").suffix(12).joined(separator: "\n")
-        let pattern = try! NSRegularExpression(
-            pattern: #"\b(claude-[a-z]+-\d+(-\d+)?|gpt-\d[\w.-]*|gemini-[\w.-]+|grok-[\w.-]+|qwen[\w.-]+|kimi-[\w.-]+|glm-[\w.-]+|deepseek-[\w.-]+)\b"#,
-            options: .caseInsensitive)
-        let range = NSRange(bottom.startIndex..., in: bottom)
-        guard let match = pattern.matches(in: bottom, range: range).last, let found = Range(match.range, in: bottom) else { return nil }
-        Log.app.info("terminal model id: \(bottom[found], privacy: .public)")
-        return String(bottom[found])
+    /// The model the agent shows on screen: the status lines below its input (where Codex, agy, OpenCode
+    /// and Hermes show it), else the few lines just above. Returns the matching part of the line, which the
+    /// engine maps to a model the way it maps picker labels; nil when no line names a model.
+    static func modelLabel(in screen: String, input: String) -> String? {
+        var lines = screen.replacingOccurrences(of: "\u{00A0}", with: " ").components(separatedBy: "\n")
+        while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
+        let squeeze = { (s: String) in s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let head = String(squeeze(input).prefix(16)), tail = String(squeeze(input).suffix(16))
+        let lowest = max(0, lines.count - 60)
+        let start = (lowest..<lines.count).last { !head.isEmpty && squeeze(lines[$0]).contains(head) }
+        let end = start.flatMap { s in (s..<lines.count).last { squeeze(lines[$0]).contains(tail) } } ?? start
+        let below = end.map { Array(lines[($0 + 1)...]) } ?? Array(lines.suffix(12))
+        let above = start.map { Array(lines[max(0, $0 - 3)..<$0].reversed()) } ?? []
+        for line in below + above {
+            let text = line.trimmingCharacters(in: CharacterSet(charactersIn: " │┃|\t─━"))
+            let range = NSRange(text.startIndex..., in: text)
+            guard let match = modelPattern.firstMatch(in: text, range: range) ?? Access.pickerWords.firstMatch(in: text, range: range),
+                let found = Range(match.range, in: text)
+            else { continue }
+            let from = text.index(found.lowerBound, offsetBy: -min(30, text.distance(from: text.startIndex, to: found.lowerBound)))
+            let to = text.index(found.upperBound, offsetBy: min(30, text.distance(from: found.upperBound, to: text.endIndex)))
+            let label = String(text[from..<to]).trimmingCharacters(in: .whitespaces)
+            Log.app.info("terminal model: \(label, privacy: .public)")
+            return label
+        }
+        Log.app.info("terminal model: none on screen")
+        return nil
     }
+
+    /// Model ids as agents print them ("claude-opus-5-5", "gpt-6.2-sol", "grok-4.7").
+    private static let modelPattern = try! NSRegularExpression(
+        pattern: #"\b(claude-[a-z]+-\d+(-\d+)?|gpt-\d[\w.-]*|gemini-[\w.-]+|grok-[\w.-]+|muse-[\w.-]+|qwen[\w.-]+|kimi-[\w.-]+|glm-[\w.-]+|deepseek-[\w.-]+)\b"#,
+        options: .caseInsensitive)
 
     /// Deletes the current input (`length` characters, the cursor at its end) and types `text`.
     static func replace(length: Int, with text: String) async {
