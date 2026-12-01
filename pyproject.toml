@@ -25,4 +25,4 @@ dev = [
 ]
 
 [tool.uv.sources]
-prompting-guides = { path = "../prompting-guides", editable = true }
+prompting-guides = { git = "https://github.com/CitizenEldon/prompting-guides" }
