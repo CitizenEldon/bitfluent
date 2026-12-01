@@ -109,9 +109,70 @@ final class Hotkeys {
                     event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                     MemoryLayout<EventHotKeyID>.size, nil, &id)
                 let number = id.id
-                MainActor.assumeIsolated { Hotkeys.shared.handlers[number]?() }
+                MainActor.assumeIsolated { Hotkeys.shared.fire(number, via: "hotkey") }
                 return noErr
             }, 1, &spec, nil, nil)
+    }
+
+    /// One press can arrive twice (the event tap and the Carbon hotkey): handle it once.
+    private var lastFired: [UInt32: Date] = [:]
+
+    fileprivate func fire(_ id: UInt32, via source: String) {
+        Log.app.info("shortcut \(id) pressed (\(source, privacy: .public))")
+        if let last = lastFired[id], Date().timeIntervalSince(last) < 0.4 { return }
+        lastFired[id] = Date()
+        handlers[id]?()
+    }
+
+    // MARK: Event tap
+    //
+    // Carbon hotkeys are matched by the system, which some input paths bypass (remote-control and
+    // screen-sharing apps that inject keys). An active event tap sees every key press, catches the
+    // app's own shortcuts and keeps them from reaching the app in front. Needs Accessibility.
+    private var tap: CFMachPort?
+    private var tapped: [(shortcut: Shortcut, id: UInt32)] = []
+    private var tappedAsk: [(shortcut: Shortcut, id: UInt32)] = []  // Return, Esc, 1-3 while the capsule asks
+
+    func startTap() {
+        guard tap == nil, AXIsProcessTrusted() else { return }
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                eventsOfInterest: mask, callback: { _, type, event, _ in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                MainActor.assumeIsolated { if let tap = Hotkeys.shared.tap { CGEvent.tapEnable(tap: tap, enable: true) } }
+                return Unmanaged.passUnretained(event)
+            }
+            let consumed = MainActor.assumeIsolated { Hotkeys.shared.handleTapped(event) }
+            return consumed ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: nil)
+        guard let tap, let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else {
+            Log.app.error("event tap unavailable")
+            return
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        Log.app.info("event tap on")
+    }
+
+    private func handleTapped(_ event: CGEvent) -> Bool {
+        let flags = event.flags
+        var m: UInt32 = 0
+        if flags.contains(.maskControl) { m |= UInt32(controlKey) }
+        if flags.contains(.maskAlternate) { m |= UInt32(optionKey) }
+        if flags.contains(.maskShift) { m |= UInt32(shiftKey) }
+        if flags.contains(.maskCommand) { m |= UInt32(cmdKey) }
+        let code = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
+        if let match = tappedAsk.first(where: { $0.shortcut == Shortcut(Int(code), Int(m)) }) {
+            fire(match.id, via: "event tap")
+            return true
+        }
+        let strong = [controlKey, optionKey, cmdKey].filter { m & UInt32($0) != 0 }.count
+        guard strong >= 2 else { return false }  // ordinary typing is never looked at or logged
+        let sender = event.getIntegerValueField(.eventSourceUnixProcessID)
+        let pressed = Shortcut(Int(code), Int(m))
+        Log.app.info("keys \(pressed.display, privacy: .public) (code \(code), from pid \(sender))")
+        guard let match = tapped.first(where: { $0.shortcut == pressed }) else { return false }
+        fire(match.id, via: "event tap")
+        return true
     }
 
     /// Shortcuts of the "actions" group that macOS refused to register (another app holds them).
@@ -121,22 +182,27 @@ final class Hotkeys {
     func set(_ group: String, _ shortcuts: [(Shortcut, () -> Void)]) {
         for ref in refs[group] ?? [] { UnregisterEventHotKey(ref) }
         var failures: [Shortcut] = []
+        var newTapped: [(shortcut: Shortcut, id: UInt32)] = []
         refs[group] = shortcuts.compactMap { shortcut, handler in
             let id = nextID
             nextID += 1
             var ref: EventHotKeyRef?
             let hotKeyID = EventHotKeyID(signature: OSType(0x4246_4C54), id: id)  // "BFLT"
+            handlers[id] = handler
+            if group == "actions" || group == "ask" { newTapped.append((shortcut, id)) }
             let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
             guard status == noErr, let ref else {
                 Log.app.error("couldn't register \(shortcut.display, privacy: .public) for \(group, privacy: .public): \(status)")
                 failures.append(shortcut)
                 return nil
             }
-            handlers[id] = handler
             return ref
         }
+        if group == "ask" { tappedAsk = newTapped }
         if group == "actions" {
-            failed = failures
+            tapped = newTapped
+            startTap()
+            failed = tap == nil ? failures : []  // with the tap on, a shortcut held elsewhere still works
             if failures.isEmpty, !shortcuts.isEmpty { Log.app.info("shortcuts registered") }
             NotificationCenter.default.post(name: .hotkeysRegistered, object: nil)
         }
