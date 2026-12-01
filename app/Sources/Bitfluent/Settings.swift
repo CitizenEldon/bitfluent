@@ -99,53 +99,82 @@ struct RewriterPane: View {
     let engine: Engine
     let model: WindowModel
     @State private var catalog = ModelCatalog()
-    @AppStorage("exceptionLabs") private var storedExceptions = ""
-    private static let labs = ["anthropic", "openai", "google", "xai", "meta", "qwen", "moonshot", "zai", "deepseek", "minimax"]
 
-    private var fallback: RewriterChoice { engine.settings.rewriters["other"] ?? RewriterChoice() }
-    private var exceptions: [String] {
-        let kept = Set(storedExceptions.split(separator: ",").map(String.init))
-        return Self.labs.filter { lab in
-            guard let choice = engine.settings.rewriters[lab] else { return false }
-            return kept.contains(lab) || choice.model != fallback.model || choice.effortOrNil != fallback.effortOrNil
-        }
+    private var fallback: RewriterChoice { engine.settings.rewriter ?? RewriterChoice() }
+    private var rules: [RewriterRule] { engine.settings.rules }
+    private var targets: [RuleOption] { engine.settings.targets ?? [] }
+    private var places: [RuleOption] { engine.settings.places ?? [] }
+    private var labs: [String] {
+        targets.compactMap(\.lab).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     var body: some View {
         Form {
             Section("Default rewriter") {
-                LabeledContent("Model") { popUp(fallback.model) { set("other", model: $0) } }
-                effortRow("other", fallback)
+                LabeledContent("Model") { popUp(fallback.model) { setDefault(model: $0) } }
+                let efforts = catalog.info(fallback.model)?.efforts ?? []
+                if !efforts.isEmpty {
+                    Picker("Effort", selection: Binding(
+                        get: { fallback.effort ?? "" },
+                        set: { saveDefault(RewriterChoice(model: fallback.model, effort: $0)) })
+                    ) {
+                        ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Text(usage).foregroundStyle(.secondary)
             }
-            Section("Exceptions") {
-                ForEach(exceptions, id: \.self) { lab in
-                    let choice = engine.settings.rewriters[lab] ?? fallback
+            Section("Rules") {
+                ForEach(rules) { rule in
                     HStack {
-                        Text("Prompts for \(Providers.name(lab)) models")
-                        Spacer()
-                        popUp(choice.model) { set(lab, model: $0) }
-                        let efforts = catalog.info(choice.model)?.efforts ?? []
-                        if !efforts.isEmpty {
-                            Picker("Effort", selection: effortBinding(lab, choice)) {
-                                ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
+                        Text(targetName(rule.target)).lineLimit(1).frame(width: 150, alignment: .leading)
+                        Picker("Where", selection: appBinding(rule)) {
+                            Text("in any app").tag("")
+                            Divider()
+                            ForEach(places) { place in
+                                Text("in \(place.name)").tag(place.id)
+                                    .selectionDisabled(place.id != rule.app && taken(rule.target, place.id))
                             }
-                            .labelsHidden().fixedSize()
                         }
-                        Button { removeException(lab) } label: { Image(systemName: "minus.circle.fill") }
+                        .labelsHidden().fixedSize()
+                        Spacer()
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                        popUp(rule.model) { setRule(rule, model: $0) }.frame(width: 190, alignment: .leading)
+                        let efforts = catalog.info(rule.model)?.efforts ?? []
+                        Group {
+                            if !efforts.isEmpty {
+                                Picker("Effort", selection: Binding(
+                                    get: { rule.effort ?? "" },
+                                    set: { update(rule) { $0.effort = $1 }($0) })
+                                ) {
+                                    ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
+                                }
+                                .labelsHidden().fixedSize()
+                            } else {
+                                Color.clear.frame(height: 1)
+                            }
+                        }
+                        .frame(width: 110, alignment: .leading)
+                        Button { remove(rule) } label: { Image(systemName: "minus.circle.fill") }
                             .buttonStyle(.borderless).foregroundStyle(.secondary)
-                            .help("Remove this exception").accessibilityLabel("Remove the exception for \(Providers.name(lab)) models")
+                            .help("Remove this rule").accessibilityLabel("Remove the rule for \(targetName(rule.target))")
                     }
                 }
                 HStack(spacing: 2) {
                     Menu {
-                        ForEach(Self.labs.filter { !exceptions.contains($0) }, id: \.self) { lab in
-                            Button("Prompts for \(Providers.name(lab)) Models") { addException(lab) }
+                        ForEach(labs, id: \.self) { lab in
+                            Menu(Providers.name(lab)) {
+                                Button("Any \(Providers.name(lab)) Model") { add("lab:" + lab) }
+                                Divider()
+                                ForEach(targets.filter { $0.lab == lab }) { target in
+                                    Button(target.name) { add(target.id) }
+                                }
+                            }
                         }
                     } label: {
                         Image(systemName: "plus").frame(width: 20, height: 18)
                     }
-                    .menuIndicator(.hidden).fixedSize().accessibilityLabel("Add an exception")
+                    .menuIndicator(.hidden).fixedSize().accessibilityLabel("Add a rule")
                     Spacer()
                 }
                 .buttonStyle(.borderless)
@@ -162,6 +191,15 @@ struct RewriterPane: View {
         return "With this model, your last 30 days averaged \(Format.seconds(time)) and \(Format.cents(cost)) a rewrite"
     }
 
+    private func targetName(_ target: String) -> String {
+        if target.hasPrefix("lab:") { return "Any \(Providers.name(String(target.dropFirst(4)))) model" }
+        return targets.first { $0.id == target }?.name ?? ModelNames.pretty(target)
+    }
+
+    private func taken(_ target: String, _ app: String) -> Bool {
+        rules.contains { $0.target == target && $0.app == app }
+    }
+
     private func popUp(_ selected: String, onSelect: @escaping (String) -> Void) -> some View {
         ModelPopUp(
             selected: selected, models: catalog.models, withKeys: engine.providersWithKeys,
@@ -174,73 +212,80 @@ struct RewriterPane: View {
         .fixedSize()
     }
 
-    @ViewBuilder private func effortRow(_ lab: String, _ choice: RewriterChoice) -> some View {
-        let efforts = catalog.info(choice.model)?.efforts ?? []
-        if !efforts.isEmpty {
-            Picker("Effort", selection: effortBinding(lab, choice)) {
-                ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-        }
-    }
-
-    private func effortBinding(_ lab: String, _ choice: RewriterChoice) -> Binding<String> {
-        Binding(get: { choice.effort ?? "" }, set: { apply(lab, RewriterChoice(model: choice.model, effort: $0)) })
-    }
-
-    private func set(_ lab: String, model id: String) {
+    /// The model's effort: the current one if the new model has it, else the model's default.
+    private func choice(_ id: String, keeping current: String?) -> RewriterChoice {
         let info = catalog.info(id)
         let efforts = info?.efforts ?? []
-        let current = engine.settings.rewriters[lab]?.effort
         let effort = efforts.isEmpty ? nil : current.flatMap { efforts.contains($0) ? $0 : nil } ?? info?.defaultEffort ?? efforts.first
+        return RewriterChoice(model: id, effort: effort)
+    }
+
+    /// Starred models are known to work; anything else gets one test call before it's saved.
+    private func checked(_ choice: RewriterChoice, then save: @escaping (RewriterChoice) -> Void) {
         Task {
-            // Starred models are known to work; anything else gets one test call before it's saved.
-            if !(catalog.models.values.contains { $0.suggested.contains { $0.id == id } }) {
-                let check = await engine.checkModel(id, effort: effort)
+            if !(catalog.models.values.contains { $0.suggested.contains { $0.id == choice.model } }) {
+                let check = await engine.checkModel(choice.model, effort: choice.effort)
                 guard check.ok else {
                     let alert = NSAlert()
-                    alert.messageText = "\(ModelNames.pretty(id)) can't be used for rewriting"
+                    alert.messageText = "\(ModelNames.pretty(choice.model)) can't be used for rewriting"
                     alert.informativeText = check.error ?? "The provider refused the test request."
                     alert.runModal()
                     return
                 }
             }
-            apply(lab, RewriterChoice(model: id, effort: effort))
+            save(choice)
         }
     }
 
-    /// Saves a choice. Labs without an exception follow the default.
-    private func apply(_ lab: String, _ choice: RewriterChoice) {
-        var settings = engine.settings
-        let followers = lab == "other" ? settings.rewriters.keys.filter { !exceptions.contains($0) } : []
-        for key in [lab] + followers { settings.rewriters[key] = choice }
-        if catalog.provider(of: choice.model) == "custom" { settings.customProvider?.model = choice.model }
-        save(settings)
+    private func setDefault(model id: String) {
+        checked(choice(id, keeping: fallback.effort)) { saveDefault($0) }
     }
 
-    private func addException(_ lab: String) {
-        storedExceptions = (exceptions + [lab]).joined(separator: ",")
+    private func saveDefault(_ choice: RewriterChoice) {
         var settings = engine.settings
-        settings.rewriters[lab] = settings.rewriters[lab] ?? fallback
-        save(settings)
+        settings.rewriter = choice
+        save(settings, model: choice.model)
     }
 
-    private func removeException(_ lab: String) {
-        storedExceptions = exceptions.filter { $0 != lab }.joined(separator: ",")
-        let fallback = fallback
-        Task {
-            try? await engine.removeRewriter(lab: lab)
-            // A lab the engine still lists (from its shipped settings) follows the default from here on.
-            if let left = engine.settings.rewriters[lab], left.model != fallback.model || left.effortOrNil != fallback.effortOrNil {
-                var settings = engine.settings
-                settings.rewriters[lab] = fallback
-                try? await engine.save(settings)
-            }
-            await engine.refresh()
+    private func setRule(_ rule: RewriterRule, model id: String) {
+        checked(choice(id, keeping: rule.effort)) { picked in
+            update(rule) { r, _ in
+                r.model = picked.model
+                r.effort = picked.effort
+            }("")
         }
     }
 
-    private func save(_ settings: EngineSettings) {
+    private func appBinding(_ rule: RewriterRule) -> Binding<String> {
+        Binding(get: { rule.app }, set: { update(rule) { $0.app = $1 }($0) })
+    }
+
+    private func update(_ rule: RewriterRule, _ change: @escaping (inout RewriterRule, String) -> Void) -> (String) -> Void {
+        { value in
+            var settings = engine.settings
+            guard let index = settings.rules.firstIndex(where: { $0.id == rule.id }) else { return }
+            change(&settings.rules[index], value)
+            save(settings, model: settings.rules[index].model)
+        }
+    }
+
+    /// A new rule starts with the default rewriter, in any app (or the first free place).
+    private func add(_ target: String) {
+        guard let app = ([""] + places.map(\.id)).first(where: { !taken(target, $0) }) else { return }
+        var settings = engine.settings
+        settings.rules.append(RewriterRule(target: target, app: app, model: fallback.model, effort: fallback.effort))
+        save(settings, model: fallback.model)
+    }
+
+    private func remove(_ rule: RewriterRule) {
+        var settings = engine.settings
+        settings.rules.removeAll { $0.id == rule.id }
+        save(settings, model: nil)
+    }
+
+    private func save(_ settings: EngineSettings, model: String?) {
+        var settings = settings
+        if let model, catalog.provider(of: model) == "custom" { settings.customProvider?.model = model }
         Task {
             try? await engine.save(settings)
             await engine.refresh()

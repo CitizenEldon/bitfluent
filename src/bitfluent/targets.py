@@ -79,7 +79,15 @@ APPS = {
     "com.google.antigravity": ("google", f"Google Antigravity ({AGENT})", "antigravity"),
     # Grok Build is the Cursor app renamed; its picker offers several labs' models (MULTI_LAB).
     "com.todesktop.230313mzl4w4u92": ("xai", f"the Grok Build desktop app ({AGENT})", "grok-build"),
-    "com.anysphere.sand": ("xai", "the Grok Bot desktop app", "chat"),
+    "com.anysphere.sand": ("xai", "the Grok Bot desktop app", "grok-bot"),
+}
+# Places a rewriter rule can be limited to (Settings › Rewriter): surface tags, each covering the app,
+# its web chat and its terminal agent where there are several.
+PLACES = {
+    "claude-app": "Claude", "claude-code": "Claude Code", "chatgpt": "ChatGPT", "codex": "Codex",
+    "gemini-app": "Gemini", "antigravity": "Antigravity", "gemini-cli": "Gemini CLI", "grok-build": "Grok Build",
+    "grok-bot": "Grok Bot", "muse-code": "Muse Code", "qwen-code": "Qwen Code", "opencode": "OpenCode",
+    "hermes": "Hermes",
 }
 # Surfaces that run models from several labs: a picker label or model id from any lab decides it.
 MULTI_LAB = {"grok-build", "hermes", "opencode"}

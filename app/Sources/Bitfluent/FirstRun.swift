@@ -110,7 +110,7 @@ private struct WelcomePage: View {
                 example(after)
             }
             .fixedSize(horizontal: false, vertical: true).padding(.trailing, 20)
-            Prose("Your meaning, facts and hedges stay. Nothing is sent until you press Return.").padding(.top, 14)
+            Prose("Your meaning and facts stay, and filler goes. Nothing is sent until you press Return.").padding(.top, 14)
         }
     }
 
@@ -238,7 +238,7 @@ private struct KeyPage: View {
     }
 
     private var defaultRewriter: String {
-        engine.settings.rewriters["other"].map(\.displayName) ?? "a Gemini model"
+        engine.settings.rewriter.map(\.displayName) ?? "a Gemini model"
     }
 }
 

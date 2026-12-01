@@ -161,15 +161,38 @@ struct CustomProvider: Codable, Equatable {
     var model: String?
 }
 
+/// Prompts for one target model (or any model of a lab, "lab:<lab>"), optionally only in one place,
+/// go to this rewriter instead of the default.
+struct RewriterRule: Codable, Equatable, Identifiable {
+    var target: String
+    var app = ""  // "" or a place id (a surface tag such as "claude-code")
+    var model: String
+    var effort: String?
+
+    var id: String { target + "|" + app }
+    var choice: RewriterChoice { RewriterChoice(model: model, effort: effort) }
+}
+
+/// A model a rule can be for, or a place a rule can be limited to (both from the engine).
+struct RuleOption: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var lab: String?
+}
+
 struct EngineSettings: Codable, Equatable {
-    var rewriters: [String: RewriterChoice] = [:]
+    var rewriter: RewriterChoice?  // the default
+    var rules: [RewriterRule] = []
+    var targets: [RuleOption]?
+    var places: [RuleOption]?
     var customProvider: CustomProvider?
     var historyKeepDays: Int?  // 0 keeps rewrites forever
     var guidesAutoUpdate: Bool?
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(rewriters, forKey: .rewriters)
+        try c.encodeIfPresent(rewriter, forKey: .rewriter)
+        try c.encode(rules, forKey: .rules)
         try c.encode(customProvider, forKey: .customProvider)  // null removes the provider
         try c.encodeIfPresent(historyKeepDays, forKey: .historyKeepDays)
         try c.encodeIfPresent(guidesAutoUpdate, forKey: .guidesAutoUpdate)
@@ -505,12 +528,6 @@ final class Engine {
 
     func save(_ new: EngineSettings) async throws {
         settings = try await post("/v1/settings", new)
-    }
-
-    /// Removes a lab's exception, so its prompts go to the default rewriter.
-    func removeRewriter(lab: String) async throws {
-        let body = try JSONSerialization.data(withJSONObject: ["rewriters": [lab: NSNull()]])
-        settings = try await send("POST", "/v1/settings", body: body)
     }
 
     /// Stores a key in the Keychain and hands it to the running engine. `nil` removes it.

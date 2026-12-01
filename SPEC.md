@@ -38,7 +38,7 @@ eval/                   model comparison harness (data, runs, reports Git-ignore
 - A CLI (`bitfluent rewrite --target … < draft.txt`) calls the same engine, for testing and later integrations.
 
 ### 2. Targets
-Detect the lab and the **surface** (where the prompt is typed) from the app, URL or terminal agent; then the model from the picker label. Without a readable label, use the model the terminal agent is configured for (`~/.codex/config.toml`, `~/.claude/settings.json`), then the surface's default, then the lab's. Each target carries a surface tag (`chatgpt`, `codex`, `claude-code`, `claude-app`, `antigravity`, `gemini-app`, `gemini-cli`, `grok-build`, `muse-code`, `chat`) that selects environment-specific guidance.
+Detect the lab and the **surface** (where the prompt is typed) from the app, URL or terminal agent; then the model from the picker label. Without a readable label, use the model the terminal agent is configured for (`~/.codex/config.toml`, `~/.claude/settings.json`), then the surface's default, then the lab's. Each target carries a surface tag (`chatgpt`, `codex`, `claude-code`, `claude-app`, `antigravity`, `gemini-app`, `gemini-cli`, `grok-build`, `grok-bot`, `muse-code`, `qwen-code`, `opencode`, `hermes`, `chat`) that selects environment-specific guidance.
 
 | Lab | Surfaces | Picker labels (examples) | Default target |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Rewrite the draft so it follows the guidance in <guidance>. Apply only advice th
 - Put its content in a logical order and remove repetition.
 - Make the wording clear and specific using only information in the draft. Keep the user's voice, person and language.
 - Keep every request, constraint and fact the user stated, including the reasons they gave. Don't strengthen or weaken them; for example, don't turn "I did outreach" into "I ran outreach".
-- Keep hedged remarks hedged ("I think", "maybe"), and don't turn asides into instructions.
+- Remove throwaway hedges that only soften the tone, such as a trailing "I guess". Keep hedges that carry meaning: doubt about a fact stays doubt ("I think it's in the config"), and an optional request stays optional ("maybe show their sizes"). Don't turn asides into instructions.
 - Don't add requirements, preferences, steps or facts that aren't in the draft. Structure and formatting drawn from the guidance are fine.
 - If <context> is present, it shows the recent conversation, and the draft may be a reply. Keep its references ("that", "the second option") and don't restate the context.
 - Keep short drafts short.
@@ -114,7 +114,9 @@ Strip the tags before pasting. If the tags are missing or the output looks like 
 
 Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-hour TTL.
 
-**Default rewriter:** Gemini 4 Hydrogen at `low` thinking for every target lab (owner's choice on 2026-12-01: Neon low waited ~15 s before its first token and took 7–35 s, Hydrogen low 2.4–7.4 s at half the cost; `eval/reports/2026-12-01-speed/`). Neon low was the default from 2026-11-30. Before that: Gemini 4 Argon at medium (user decision 2026-11-15, after the answer-based comparison in `eval/reports/2026-11-14-answers/`, where Argon's rewrites got the best answers). Set per target lab in `config.toml`. Earlier routing: same-lab defaults, then the prompt-level comparison's per-lab picks (Opus 5.5, Argon, Terra).
+**Rules** (Settings › Rewriter, `[[rules]]` in the user's `config.toml`) send prompts for one target model, or any model of one lab, to another rewriter, optionally only in one place: a surface tag such as Claude Code (the Claude app's Code tab and the `claude` terminal agent), ChatGPT or Codex. The most specific rule wins: model in that place, model, lab in that place, lab; otherwise the default rewriter. A model's aliases match its rule (Mythos 5.2 matches Fable 5.2). History records the rule that applied. Per-lab rewriters saved by 0.1.6 and earlier are converted once: a lab whose rewriter differed from the default becomes an "any model of that lab" rule.
+
+**Default rewriter:** Gemini 4 Hydrogen at `low` thinking (owner's choice on 2026-12-01: Neon low waited ~15 s before its first token and took 7–35 s, Hydrogen low 2.4–7.4 s at half the cost; `eval/reports/2026-12-01-speed/`). Neon low was the default from 2026-11-30. Before that: Gemini 4 Argon at medium (user decision 2026-11-15, after the answer-based comparison in `eval/reports/2026-11-14-answers/`, where Argon's rewrites got the best answers). Earlier routing: same-lab defaults, then the prompt-level comparison's per-lab picks (Opus 5.5, Argon, Terra).
 
 ### 6. Detection and context (front end)
 - **Detection:** the frontmost app's bundle ID; in browsers, the current tab's URL (the window's `AXDocument`, else AppleScript); in terminals, the agent CLI running on the front tab's TTY (`ps -t`).
@@ -165,6 +167,8 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 - **Replace:** write the whole `AXValue` of the captured element (text before the selection + rewrite + text after), whether or not the app is still frontmost, then read it back. If the read-back differs, show "Couldn't replace your prompt in <app>" and keep the rewrite for ⌃⌥⌘V. If the element's text changed between capture and the result, don't write: show "You edited the text while it was being rewritten, so it wasn't replaced". Never press Enter.
 - **Window:** History (basic list, and a table with a Rewrite column, Original optional, totals in a status bar), Stats (today and last 30 days: count, cost, average time), Settings (General, Rewriter, Apps, Shortcuts, API Keys, Guidance), as drawn.
 - **First run:** welcome, Accessibility and Screen Recording, one API key (checked with the provider), guidance install with a bar per lab, a trial rewrite that also teaches the shortcuts.
+- **Menu-bar menu:** About Bitfluent (the standard About panel: "Version 0.1.7 (107)", copyright), then History, Settings…, Quit. Anything that needs the user (a taken shortcut, a rejected key, missing Accessibility) adds a line and an orange dot on the icon.
+- **Version numbers:** `CFBundleShortVersionString` is the release (0.1.7); `CFBundleVersion` is a build number derived from it that only goes up (major × 10000 + minor × 100 + patch = 107).
 - **Start at login:** `SMAppService.mainApp`.
 - **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
 
@@ -174,12 +178,12 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 | Method and path | Body or query | Returns |
 |---|---|---|
 | `GET /v1/health` | | version, providers with keys, pack (`pages`, `labs`, `generated_at`, `path`), settings summary |
-| `POST /v1/target` | `surface`, `model_label`, `lab` (as `/v1/rewrite`) | `target` (with `source`: label, configured, chosen or default), `rewriter`, `known` (bool), `candidates` (text models of the target's lab, default first: `id`, `name`), `typical_latency_ms` (median of the rewriter's last 20) |
+| `POST /v1/target` | `surface`, `model_label`, `lab` (as `/v1/rewrite`) | `target` (with `source`: label, configured, chosen or default), `rewriter` (with `rule` when a rule applied), `known` (bool), `candidates` (text models of the target's lab, default first: `id`, `name`), `typical_latency_ms` (median of the rewriter's last 20) |
 | `POST /v1/rewrite` | `text`, `surface`, `model_label`, `context`, `lab`, optional `model_key` (from the ask step) | as before, plus `id` (history entry) and `words` (`original`, `rewrite`) |
 | `GET /v1/history` | `limit`, `before` (id) | entries, newest first: `id`, `time`, `ok`, `app`, `target`, `rewriter`, `original`, `rewrite`, `error`, `latency_ms`, `cost_usd`, `words` |
 | `POST /v1/history/clear` | | |
 | `GET /v1/stats` | | `today`, `last_30_days` and `all_time` (`count`, `failed`, `cost_usd`, `avg_cost_usd`, `avg_latency_ms`, `typical_latency_ms`, `words_in`, `words_out`), `by_target`, `by_rewriter`, `daily` |
-| `GET /v1/settings` / `POST /v1/settings` | `rewriters` (`{lab: {model, effort}}`, labs plus `other`), `custom_provider` (`name`, `base_url`, `model`) or null | current settings; POST writes the user `config.toml` and reloads |
+| `GET /v1/settings` / `POST /v1/settings` | `rewriter` (the default: `model`, `effort`), `rules` (the whole list: `target` = model id or `lab:<lab>`, `app` = "" or a place id, `model`, `effort`), `custom_provider` (`name`, `base_url`, `model`) or null | current settings, plus `targets` (text models: `id`, `name`, `lab`) and `places` (`id`, `name`) for the rule editor; POST writes the user `config.toml` and reloads |
 | `POST /v1/keys` | `{provider: key or null}` | providers with keys |
 | `POST /v1/keys/check` | `provider`, `key`, `base_url` (custom) | `ok`, `error`: a models-list call with that key |
 | `GET /v1/models` | `provider` | `suggested` (starred, from `[suggested]` in `config.toml`: `id`, `name`, `efforts`, `default_effort`; empty `efforts` = no known levels), `all` (text-model ids from the provider's models list, when a key is set) |
@@ -189,7 +193,7 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 The pack is `~/.agents/skills/prompting-guides` when it exists (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and updates while it runs (hourly signal check, daily full refresh). The custom provider is any OpenAI-compatible Chat Completions endpoint.
 
 ## Later
-- A Developer ID (paid Apple Developer account) to notarize the app: removes the Gatekeeper "Open Anyway" step and the Keychain prompt after each update. Until then the app is signed with a self-signed identity kept on the maintainer's Mac.
+- A Developer ID (paid Apple Developer account) to notarize the app: removes the Gatekeeper "Open Anyway" step on first install. Until then the app is signed with a self-signed identity kept on the maintainer's Mac.
 - Test and tune the hotkey in browsers and terminals; picker-label reading for the newer labs' web chats.
 - Integrations: dictation-app scripts or commands, PopClip extension, Raycast script command, an MCP server that returns guidance and rewrites text.
 - Point to public benchmarks to help choose effort levels per model.

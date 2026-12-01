@@ -14,7 +14,7 @@ from typing import Any
 from . import config as config_mod
 from . import guidance, guides, history, keys, paths, pricing, prompt
 from .backends.base import Backend, BackendError, Completion
-from .targets import DEFAULT_BY_LAB, MODEL_NAMES, Surface, Target, resolve
+from .targets import DEFAULT_BY_LAB, MODEL_NAMES, PLACES, Surface, Target, resolve
 
 log = logging.getLogger(__name__)
 HISTORY_MAX_BYTES = 5_000_000
@@ -164,9 +164,40 @@ class Engine:
             return override or self.cfg.get("anthropic", {}).get("cache_ttl", "1h")
         return "30m" if provider == "openai" else "5m"
 
+    def _models(self) -> list[dict]:
+        try:
+            return self.pack.index.get("models", [])
+        except RuntimeError:  # pack not installed yet
+            return []
+
+    def canonical(self, model_key: str) -> str:
+        """The pack's id for a model key, so an alias ("claude-mythos-5-2") matches a rule for its model."""
+        for m in self._models():
+            if model_key == m["id"] or model_key in m.get("aliases", []):
+                return m["id"]
+        return model_key
+
     def rewriter_for(self, target: Target) -> dict:
-        table = self.cfg["rewriter"]
-        return dict(table.get(target.lab) or table["other"])
+        """The most specific rule for the target wins: model in that app, model, lab in that app, lab.
+        Without one, the default rewriter. The rule that applied is returned as `rule`."""
+        model = self.canonical(target.model_key) if target.model_key else ""
+        place = target.surface_tag if target.surface_tag in PLACES else ""
+        rules = self.cfg.get("rules") or []
+        for want, app in ((model, place), (model, ""), (f"lab:{target.lab}", place), (f"lab:{target.lab}", "")):
+            if not want:
+                continue
+            for r in rules:
+                if r.get("target") == want and (r.get("app") or "") == app and r.get("model"):
+                    return {"model": r["model"], "effort": r.get("effort") or "",
+                            "rule": want + (f" in {app}" if app else "")}
+        default = self.cfg["rewriter"]
+        return {"model": default["model"], "effort": default.get("effort") or ""}
+
+    def rule_choices(self) -> dict:
+        """What Settings offers for a rule: target models by lab, and places."""
+        models = [m for m in self._models() if m.get("modality", "text") == "text"]
+        return {"targets": [{"id": m["id"], "name": MODEL_NAMES.get(m["id"]) or m["name"], "lab": m["lab"]} for m in models],
+                "places": [{"id": k, "name": v} for k, v in PLACES.items()]}
 
     def candidates(self, target: Target) -> list[dict]:
         """Models to offer when the target isn't known: the lab's text models, the default first.
@@ -202,7 +233,8 @@ class Engine:
             "id": uuid.uuid4().hex[:12],
             "original": text,
             "target": target.to_dict(),
-            "rewriter": {"model": rw["model"], "effort": rw.get("effort", "medium")},
+            "rewriter": {"model": rw["model"], "effort": rw.get("effort", "medium")} | (
+                {"rule": rw["rule"]} if rw.get("rule") else {}),
         }
         try:
             if not text.strip():

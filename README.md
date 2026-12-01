@@ -1,6 +1,6 @@
 # Bitfluent
 
-A Mac menu-bar app that rewrites a prompt in place for the AI model it's going to. Type or dictate into the ChatGPT app, the Claude app or Antigravity, press **⌃⌥⌘R**, and your text is replaced by a rewrite that follows that lab's official prompting guide. It keeps your meaning, facts and hedges, and never presses Send: you read the rewrite in the box, then send it yourself.
+A Mac menu-bar app that rewrites a prompt in place for the AI model it's going to. Type or dictate into the ChatGPT app, the Claude app or Antigravity, press **⌃⌥⌘R**, and your text is replaced by a rewrite that follows that lab's official prompting guide. It keeps your meaning and facts, drops filler, and never presses Send: you read the rewrite in the box, then send it yourself.
 
 | Shortcut | Action |
 |---|---|
@@ -10,7 +10,7 @@ A Mac menu-bar app that rewrites a prompt in place for the AI model it's going t
 
 Shortcuts can be changed in Settings › Shortcuts.
 
-A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten · Undo". When Bitfluent can't read which model the app is set to, it asks first: Return takes its best guess, number keys pick another, Esc cancels. History, Stats and Settings live in one window, opened from the menu bar.
+A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten · Undo". When Bitfluent can't read which model the app is set to, it asks first: Return takes its best guess, number keys pick another, Esc cancels. History, Stats and Settings live in one window, opened from the menu bar. In Settings › Rewriter you choose the default rewriter, and rules for particular models, such as "Claude Fable 5.2 in Claude Code → Gemini 4 Neon, high".
 
 ## Install
 

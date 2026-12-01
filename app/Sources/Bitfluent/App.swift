@@ -119,6 +119,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             if parts[1].contains("busy") { setBusy(true) }
         default: return false
         }
+        // BITFLUENT_SNAPSHOT=/path.png draws the window to a file after a few seconds, then quits.
+        if let path = environment["BITFLUENT_SNAPSHOT"] {
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                if let view = (NSApp.windows.first { $0.contentView != nil && $0.frame.width > 300 })?.contentView,
+                    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+                exit(0)
+            }
+        }
         return true
     }
     #endif
@@ -211,6 +223,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func menuNeedsUpdate(_ menu: NSMenu) {
         updateAlertDot()
         menu.removeAllItems()
+        menu.addItem(item("About Bitfluent") {
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.orderFrontStandardAboutPanel(nil)
+        })
+        menu.addItem(.separator())
         if let attention {
             let line = NSMenuItem(title: attention.message, action: nil, keyEquivalent: "")
             line.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?

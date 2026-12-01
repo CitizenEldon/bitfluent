@@ -15,6 +15,9 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 CONFIG="${CONFIG:-release}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.citizeneldon.Bitfluent}"
 VERSION="${VERSION:-0.1.0}"
+# CFBundleVersion: a build number that only goes up, derived from the version (0.1.7 -> 107), so the
+# About panel reads "Version 0.1.7 (107)". Minor and patch stay below 100.
+BUILD="${BUILD:-$(echo "$VERSION" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }')}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}" # "-" signs ad hoc
 # Hardened runtime and a secure timestamp only for Developer ID (notarization); a self-signed identity
 # has no team ID, so library validation would stop the engine loading its own extension modules.
@@ -51,7 +54,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>NSAccentColorName</key><string>AccentColor</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$VERSION</string>
-	<key>CFBundleVersion</key><string>$VERSION</string>
+	<key>CFBundleVersion</key><string>$BUILD</string>
+	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 CitizenEldon</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>LSMinimumSystemVersion</key><string>27.0</string>
 	<key>LSUIElement</key><true/>

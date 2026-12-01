@@ -89,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 "version": __version__,
                 "backends": sorted(self.engine.backends),
                 "providers": sorted(self.engine.backends),
-                "rewriters": self.engine.cfg["rewriter"],
+                "rewriter": self.engine.cfg["rewriter"],
+                "rules": self.engine.cfg.get("rules") or [],
                 "pack": pack,
             })
         if url.path == "/v1/history":
@@ -118,7 +119,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _settings(self) -> dict:
         cfg = self.engine.cfg
-        return {"ok": True, "rewriters": cfg["rewriter"], "custom_provider": cfg.get("custom_provider") or None,
+        return {"ok": True, "rewriter": cfg["rewriter"], "rules": cfg.get("rules") or [], **self.engine.rule_choices(),
+                "custom_provider": cfg.get("custom_provider") or None,
                 "providers": sorted(self.engine.backends),
                 "history_keep_days": int(cfg.get("history", {}).get("keep_days", 0)),
                 "guides_auto_update": bool(cfg.get("guidance", {}).get("auto_update", True))}
@@ -185,10 +187,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if path == "/v1/settings":
             changes = {}
-            if "rewriters" in body:  # each lab's choice is written whole, so a model without levels has no effort
-                changes["rewriter"] = {lab: {"model": rw.get("model", ""), "effort": rw.get("effort") or ""}
-                                       if rw else None  # null removes an exception
-                                       for lab, rw in body["rewriters"].items()}
+            def choice(rw: dict) -> dict:  # written whole, so a model without levels has no effort
+                return {"model": str(rw.get("model") or ""), "effort": str(rw.get("effort") or "")}
+
+            if body.get("rewriter"):
+                changes["rewriter"] = choice(body["rewriter"])
+            if "rules" in body:  # the whole list
+                changes["rules"] = [{"target": str(r.get("target") or ""), "app": str(r.get("app") or "")} | choice(r)
+                                    for r in body["rules"] or [] if r.get("target") and r.get("model")]
             if "history_keep_days" in body:
                 changes["history"] = {"keep_days": int(body["history_keep_days"] or 0)}
             if "guides_auto_update" in body:
@@ -197,10 +203,10 @@ class Handler(BaseHTTPRequestHandler):
                 changes["custom_provider"] = body["custom_provider"]
                 if body["custom_provider"] is None:  # a removed provider leaves no rewriter pointing at it
                     old = (self.engine.cfg.get("custom_provider") or {}).get("model")
-                    default = config.load_base()["rewriter"]
-                    changes.setdefault("rewriter", {}).update(
-                        {lab: default.get(lab, default["other"]) for lab, rw in self.engine.cfg["rewriter"].items()
-                         if rw.get("model") == old})
+                    if self.engine.cfg["rewriter"].get("model") == old:
+                        changes["rewriter"] = config.load_base()["rewriter"]
+                    rules = changes.get("rules", self.engine.cfg.get("rules") or [])
+                    changes["rules"] = [r for r in rules if r.get("model") != old]
             try:
                 config.save_user(changes)
             except (TypeError, ValueError) as exc:

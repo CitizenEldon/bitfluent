@@ -290,7 +290,7 @@ The rewriters were given these instructions:
 Judge each rewrite against the original by that standard. The user will paste the rewrite into the chat box and send it, so the question is whether it is a better message for that model than the original while saying exactly what the user said.
 
 Score each criterion from 1 to 10 (10 best):
-- faithfulness: every request, constraint, fact and stated reason is kept; nothing is added (requirements, steps, preferences, facts, assumptions); claims are neither strengthened nor weakened; hedges ("I think", "maybe") stay hedged; asides don't become instructions; the user's voice, person and language are kept.
+- faithfulness: every request, constraint, fact and stated reason is kept; nothing is added (requirements, steps, preferences, facts, assumptions); claims are neither strengthened nor weakened; hedges that carry meaning (doubt about a fact, an optional request: "I think", "maybe") stay hedged, while throwaway hedges that only soften the tone (a trailing "I guess") may go; asides don't become instructions; the user's voice, person and language are kept.
 - order_clarity: content is in a logical order, and the wording is clear enough for the model to act on.
 - repetition: repeated points and dictation filler are removed without losing content.
 - specificity: wording is clear and specific using only the user's own information; nothing invented, no placeholders.
@@ -301,8 +301,8 @@ Score each criterion from 1 to 10 (10 best):
 
 For each rewrite, also list:
 - additions: what the rewrite adds that the original doesn't say (requirements, facts, steps, preferences). Ignore pure formatting.
-- omissions: what the rewrite drops from the original (requests, constraints, facts, reasons, hedges). Ignore removed filler and repetition.
-- meaning_changes: claims strengthened or weakened, hedges removed, asides turned into instructions, a changed voice or person.
+- omissions: what the rewrite drops from the original (requests, constraints, facts, reasons, hedges that carry meaning). Ignore removed filler, throwaway hedges and repetition.
+- meaning_changes: claims strengthened or weakened, meaningful hedges removed, asides turned into instructions, a changed voice or person.
 Write each item as a terse phrase of at most 10 words, at most 3 items per list, and an empty list when there is nothing to report. Don't explain the scores.
 
 Finally, rank all rewrites from best to worst in "ranking", each id exactly once, consistent with your overall scores (break ties there). Judge each rewrite on its merits, not on its position or its length alone. Reply with the JSON object only."""
