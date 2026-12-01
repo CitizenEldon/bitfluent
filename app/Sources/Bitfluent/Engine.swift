@@ -366,6 +366,8 @@ final class Engine {
             let keys = (try? JSONSerialization.data(withJSONObject: Keychain.all())) ?? Data("{}".utf8)
             try? handle.write(contentsOf: keys + Data("\n".utf8))
             await MainActor.run { self.waitingForKeys = false }
+            try? await Task.sleep(for: .milliseconds(500))  // let the engine take the keys line
+            await self.refresh()  // the first status was read before the engine had its keys
         }
     }
 

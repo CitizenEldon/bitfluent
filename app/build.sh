@@ -22,6 +22,7 @@ case "$SIGN_IDENTITY" in "Developer ID"*) HARDEN="--options runtime --timestamp"
 ENGINE_DIR="${ENGINE_DIR:-}"
 
 swift build -c "$CONFIG"
+swift build -c release --product bitfluent-keys
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/Bitfluent"
 
 APP=build/Bitfluent.app
@@ -73,6 +74,20 @@ if [ -n "$ENGINE_DIR" ]; then
 			xargs -0 -n 20 codesign --force $HARDEN --sign "$SIGN_IDENTITY"
 	fi
 fi
+
+# --- Key helper: built and signed once per change of its source, then copied unchanged ------------
+# The Keychain trusts the exact helper binary, so an unchanged helper means no Keychain prompt after
+# an app update. The signed copy is kept in build/keys-helper/ (Git-ignored) next to its source hash.
+HELPER_SRC_HASH=$(shasum -a 256 Sources/KeysHelper/main.swift | cut -c1-16)
+HELPER_DIR=build/keys-helper
+if [ ! -x "$HELPER_DIR/bitfluent-keys" ] || [ "$(cat "$HELPER_DIR/source-hash" 2>/dev/null)" != "$HELPER_SRC_HASH-$SIGN_IDENTITY" ]; then
+	mkdir -p "$HELPER_DIR"
+	cp "$(swift build -c release --product bitfluent-keys --show-bin-path)/bitfluent-keys" "$HELPER_DIR/bitfluent-keys"
+	codesign --force $HARDEN --identifier "$BUNDLE_ID.keys" --sign "$SIGN_IDENTITY" "$HELPER_DIR/bitfluent-keys"
+	echo "$HELPER_SRC_HASH-$SIGN_IDENTITY" > "$HELPER_DIR/source-hash"
+fi
+mkdir -p "$APP/Contents/Helpers"
+cp -p "$HELPER_DIR/bitfluent-keys" "$APP/Contents/Helpers/bitfluent-keys"
 
 # --- Signing hook -------------------------------------------------------------------------------
 # A stable identity keeps the Accessibility and Screen Recording grants and Keychain access across

@@ -9,7 +9,9 @@ let package = Package(
             name: "Bitfluent",
             path: "Sources/Bitfluent",
             swiftSettings: [.defaultIsolation(MainActor.self)]
-        )
+        ),
+        // Kept unchanged between versions; see Sources/KeysHelper/main.swift.
+        .executableTarget(name: "bitfluent-keys", path: "Sources/KeysHelper"),
     ],
     swiftLanguageModes: [.v6]
 )
