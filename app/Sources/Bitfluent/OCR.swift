@@ -69,18 +69,43 @@ nonisolated enum OCR {
     }
 
     /// Text in reading order: lines top to bottom, observations that overlap vertically joined left to right.
-    private static func recognize(_ image: CGImage, excludeBottom: Double) -> String {
+    /// What a window shows when its app exposes no Accessibility tree: the conversation text (without
+    /// the composer area), the model picker's label near the bottom, and whether the top left of
+    /// ChatGPT's window names Codex.
+    struct Scan { var text = ""; var label: String?; var codex = false }
+
+    static func scan(pid: pid_t, maxChars: Int = 6000) async -> Scan {
+        guard CGPreflightScreenCaptureAccess(), let window = await frontWindow(pid: pid),
+            let image = await capture(window)
+        else { return Scan() }
+        let boxes = observations(image)
+        var scan = Scan()
+        scan.text = tail(join(boxes.filter { $0.0.maxY < 0.82 }), maxChars)
+        scan.label = boxes.filter { $0.0.minY > 0.75 }.compactMap { Access.pickerLabel($0.1) }.last
+        scan.codex = boxes.contains { $0.0.minY < 0.12 && $0.0.minX < 0.4 && $0.1.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("codex") }
+        return scan
+    }
+
+    /// Text boxes, normalised with a top-left origin, in reading order.
+    private static func observations(_ image: CGImage) -> [(CGRect, String)] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
-        guard (try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])) != nil else { return "" }
+        guard (try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])) != nil else { return [] }
         // Vision boxes are normalised with a bottom-left origin.
-        let boxes = (request.results ?? []).compactMap { observation -> (CGRect, String)? in
-            guard let text = observation.topCandidates(1).first?.string, observation.boundingBox.maxY > excludeBottom else { return nil }
+        return (request.results ?? []).compactMap { observation -> (CGRect, String)? in
+            guard let text = observation.topCandidates(1).first?.string else { return nil }
             let b = observation.boundingBox
             return (CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height), text)
         }.sorted { ($0.0.minY, $0.0.minX) < ($1.0.minY, $1.0.minX) }
+    }
+
+    private static func recognize(_ image: CGImage, excludeBottom: Double) -> String {
+        join(observations(image).filter { $0.0.maxY < 1 - excludeBottom })
+    }
+
+    private static func join(_ boxes: [(CGRect, String)]) -> String {
 
         var lines: [(top: CGFloat, bottom: CGFloat, items: [(x: CGFloat, text: String)])] = []
         for (box, text) in boxes {

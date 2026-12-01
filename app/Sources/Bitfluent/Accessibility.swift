@@ -82,6 +82,7 @@ nonisolated struct AX: @unchecked Sendable, Equatable {
 
 nonisolated enum Access {
     static let electronApps: Set = ["com.anthropic.claudefordesktop", "com.openai.codex", "com.google.antigravity"]
+    static let textRoles: Set = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
     static let chatApps: Set = electronApps.union(["com.openai.chat"])
 
     /// Electron apps build their Accessibility tree only when asked.
@@ -104,7 +105,7 @@ nonisolated enum Access {
     private static let pickerWords = try! NSRegularExpression(
         pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash)\b"#)
 
-    private static func pickerLabel(_ text: String?) -> String? {
+    static func pickerLabel(_ text: String?) -> String? {
         guard let text, !text.isEmpty, text.utf16.count <= 60,
             pickerWords.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count)) != nil
         else { return nil }

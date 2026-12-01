@@ -134,7 +134,8 @@ class Handler(BaseHTTPRequestHandler):
         key = self.engine.keys.get(provider)
         if key:
             try:
-                out["all"] = providers.list_models(provider, key, custom.get("base_url", ""))
+                out["all"], out["older"] = providers.split_current(
+                    provider, providers.list_models(provider, key, custom.get("base_url", "")))
             except Exception as exc:  # noqa: BLE001
                 out["error"] = (getattr(exc, "message", None) or str(exc))[:300]
         return out
@@ -205,6 +206,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/keys/check":
             return self._send(200, providers.check_key(body.get("provider", ""), body.get("key", ""),
                                                        body.get("base_url", "")))
+        if path == "/v1/models/check":
+            # Does this model take the exact request a rewrite makes? One tiny call says for sure.
+            model, effort = body.get("model", ""), body.get("effort") or "low"
+            try:
+                self.engine.complete(model=model, system="Reply with the word OK.", user="OK", effort=effort,
+                                     max_output_tokens=2048, timeout=30)
+            except (BackendError, ValueError) as exc:
+                return self._send(200, {"ok": False, "error": str(exc)[:300]})
+            return self._send(200, {"ok": True})
         if path == "/v1/guides/install":
             started = self.guides.start(full=True)
             return self._send(200, {"ok": True, "started": started})
@@ -275,14 +285,15 @@ def serve(app: bool = False) -> None:
         httpd.serve_forever()
         return
 
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    print(json.dumps({"port": httpd.server_port}), flush=True)
+    # Keys first, then the port: when the app sees the port, the engine already has its keys.
     line = sys.stdin.readline()
     try:
         keys = json.loads(line) if line.strip() else {}
     except json.JSONDecodeError:
         keys = {}
     log.info("app engine starting, version %s, keys: %s", __version__, engine.set_keys(keys))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    print(json.dumps({"port": httpd.server_port}), flush=True)
     threading.Thread(target=warm, daemon=True).start()
     if guides.app_owned():
         Handler.guides.keep_current(lambda: bool(engine.cfg.get("guidance", {}).get("auto_update", True)))

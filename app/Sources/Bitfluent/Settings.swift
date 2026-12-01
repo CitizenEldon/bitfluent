@@ -193,7 +193,20 @@ struct RewriterPane: View {
         let efforts = info?.efforts ?? []
         let current = engine.settings.rewriters[lab]?.effort
         let effort = efforts.isEmpty ? nil : current.flatMap { efforts.contains($0) ? $0 : nil } ?? info?.defaultEffort ?? efforts.first
-        apply(lab, RewriterChoice(model: id, effort: effort))
+        Task {
+            // Starred models are known to work; anything else gets one test call before it's saved.
+            if !(catalog.models.values.contains { $0.suggested.contains { $0.id == id } }) {
+                let check = await engine.checkModel(id, effort: effort)
+                guard check.ok else {
+                    let alert = NSAlert()
+                    alert.messageText = "\(ModelNames.pretty(id)) can't be used for rewriting"
+                    alert.informativeText = check.error ?? "The provider refused the test request."
+                    alert.runModal()
+                    return
+                }
+            }
+            apply(lab, RewriterChoice(model: id, effort: effort))
+        }
     }
 
     /// Saves a choice. Labs without an exception follow the default.
@@ -296,6 +309,13 @@ struct ModelPopUp: NSViewRepresentable {
             let holder = NSMenuItem(title: "All \(Providers.name(provider, custom: customName)) Models", action: nil, keyEquivalent: "")
             holder.submenu = NSMenu()
             for id in all.isEmpty ? models[provider]?.suggested.map(\.id) ?? [] : all { holder.submenu?.addItem(item(id)) }
+            if let older = models[provider]?.older, !older.isEmpty {
+                holder.submenu?.addItem(.separator())
+                let olderHolder = NSMenuItem(title: "Older Models", action: nil, keyEquivalent: "")
+                olderHolder.submenu = NSMenu()
+                for model in older { olderHolder.submenu?.addItem(item(model.id)) }
+                holder.submenu?.addItem(olderHolder)
+            }
             menu.addItem(holder)
         }
         let missing = Providers.builtIn.filter { !withKeys.contains($0) }
@@ -400,8 +420,11 @@ struct ShortcutsPane: View {
         Form {
             Section {
                 ForEach(HotkeyAction.allCases, id: \.self) { action in
-                    LabeledContent(action.title) {
+                    LabeledContent {
                         ShortcutRecorder(action: action) { NotificationCenter.default.post(name: .shortcutsChanged, object: nil) }
+                    } label: {
+                        Text(action.title)
+                        Text(action.shortcut.spoken)
                     }
                 }
             } footer: {

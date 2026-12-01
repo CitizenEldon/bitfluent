@@ -166,7 +166,7 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 - **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
 
 ### 10. Engine API (app mode)
-`bitfluent serve --app` binds `127.0.0.1` on a free port, takes its bearer token from `BITFLUENT_TOKEN`, prints one JSON line `{"port": N}` to stdout when listening, reads one JSON line of keys from stdin (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; missing or empty = not set), and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
+`bitfluent serve --app` binds `127.0.0.1` on a free port, takes its bearer token from `BITFLUENT_TOKEN`, reads one JSON line of keys from stdin, then prints one JSON line `{"port": N}` to stdout when listening (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; missing or empty = not set), and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
 
 | Method and path | Body or query | Returns |
 |---|---|---|

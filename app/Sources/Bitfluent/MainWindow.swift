@@ -97,7 +97,7 @@ nonisolated extension HistoryEntry {
 struct HistoryView: View {
     let store: HistoryStore
     let engine: Engine
-    @AppStorage("historyAsTable") private var asTable = false
+    @State private var asTable = false  // always opens in the simple view
     @State private var app = ""
     @State private var target = ""
     @State private var search = ""
@@ -125,6 +125,8 @@ struct HistoryView: View {
             }
         }
         .searchable(text: $search)
+        .onAppear { open = store.entries.first?.id }
+        .onChange(of: store.entries.first?.id) { old, latest in if open == nil || open == old { open = latest } }
         .toolbar {
             if asTable {
                 ToolbarItem { Button("Export…", action: export) }

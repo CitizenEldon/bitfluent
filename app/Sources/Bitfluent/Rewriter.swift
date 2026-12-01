@@ -87,7 +87,8 @@ final class Rewriter {
             return run { await self.rewriteTryIt(tryIt) }
         }
         guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid() else {
-            let hint = "Click in the app with your prompt, then press \(HotkeyAction.rewrite.shortcut.display)"
+            let shortcut = HotkeyAction.rewrite.shortcut
+            let hint = "Click in the app with your prompt, then press \(shortcut.display) (\(shortcut.spoken))"
             return show(.init(icon: .warning, text: hint), at: place(for: nil), for: 3)
         }
 
@@ -121,7 +122,11 @@ final class Rewriter {
     private func capture(_ app: NSRunningApplication) async -> Capture? {
         Access.enableElectron(app)
         let bundleID = app.bundleIdentifier ?? ""
-        let element = Access.focusedElement(of: app)
+        var element = Access.focusedElement(of: app)
+        if Access.electronApps.contains(bundleID), element == nil || !Access.textRoles.contains(element?.role ?? "") {
+            try? await Task.sleep(for: .milliseconds(400))  // Electron builds its tree when first asked
+            element = Access.focusedElement(of: app)
+        }
         var capture = Capture(
             app: app, appName: AppCatalog.displayName(bundleID: bundleID, fallback: app.localizedName ?? "the app"),
             element: element, window: Access.focusedWindow(of: app), isTerminal: SurfaceDetector.terminals[bundleID] != nil)
@@ -181,16 +186,29 @@ final class Rewriter {
         show(busyContent(started: started), at: spot)
 
         let bundleID = app.bundleIdentifier ?? ""
-        let surface = await SurfaceDetector.detect(bundleID: bundleID, name: capture.appName, pid: app.processIdentifier, window: capture.window, composer: capture.element)
+        var surface = await SurfaceDetector.detect(bundleID: bundleID, name: capture.appName, pid: app.processIdentifier, window: capture.window, composer: capture.element)
         var context = Access.Context()
+        var scanned: OCR.Scan?
         if !capture.isTerminal {
             let (window, element) = (capture.window, capture.element)
             context = await Task.detached { Access.readContext(window: window, composer: element) }.value
             if context.nodes < 15, Access.chatApps.contains(bundleID) || SurfaceDetector.browsers[bundleID] != nil {
-                context.text = await OCR.windowText(pid: app.processIdentifier)
+                // No Accessibility tree (Electron windows sometimes have none): read the window itself.
+                let scan = await OCR.scan(pid: app.processIdentifier)
+                context.text = scan.text
+                if context.label == nil { context.label = scan.label }
+                if bundleID == "com.openai.codex", surface.appMode.isEmpty, scan.codex { surface.appMode = "codex" }
+                scanned = scan
             }
         }
-        var request = Engine.RewriteRequest(text: capture.text, surface: surface, modelLabel: await context.pickerLabel(pid: app.processIdentifier), context: context.text)
+        let label = await context.pickerLabel(pid: app.processIdentifier)
+        Log.app.info("""
+            capture in \(bundleID, privacy: .public): box \(capture.element?.role ?? "none", privacy: .public), \
+            \(capture.text.count) chars, \(capture.box == nil ? "copied" : "read", privacy: .public); tree \(context.nodes) nodes\
+            \(scanned == nil ? "" : ", window read by OCR", privacy: .public); label \(label.isEmpty ? "none" : label, privacy: .public); \
+            mode \(surface.appMode.isEmpty ? "none" : surface.appMode, privacy: .public)
+            """)
+        var request = Engine.RewriteRequest(text: capture.text, surface: surface, modelLabel: label, context: context.text)
 
         let reply: TargetReply
         do {

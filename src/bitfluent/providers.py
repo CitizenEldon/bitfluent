@@ -7,6 +7,9 @@ import openai
 from google import genai
 
 TEXT_OPENAI = re.compile(r"^(gpt-|o\d)")
+DATED = re.compile(r"-\d{4}-\d{2}-\d{2}$|-\d{8}$|-preview")
+VARIANT_OPENAI = re.compile(r"-(pro|healthcare|codex|chat-latest)$|^gpt-live|^chatgpt")
+OPENAI_VERSION = re.compile(r"^gpt-(\d+(?:\.\d+)?)")
 SKIP_OPENAI = re.compile(r"image|audio|realtime|tts|transcribe|embedding|moderation|search|dall-e|whisper")
 SKIP_GOOGLE = re.compile(r"embedding|image|banana|tts|live|audio|veo|imagen|aqa|robotics|computer-use")
 PROVIDERS = {"google": "Google", "openai": "OpenAI", "anthropic": "Anthropic", "custom": "Custom"}
@@ -27,6 +30,19 @@ def list_models(provider: str, key: str, base_url: str = "") -> list[str]:
         names = [m.name.removeprefix("models/") for m in client.models.list()]
         return sorted(n for n in names if n.startswith("gemini-") and not SKIP_GOOGLE.search(n))
     raise ValueError(f"unknown provider {provider}")
+
+
+def split_current(provider: str, ids: list[str]) -> tuple[list[str], list[str]]:
+    """(current, older): dated snapshots and specialised variants are dropped; for OpenAI, models more
+    than one generation behind the newest go to "older"."""
+    ids = [i for i in ids if not DATED.search(i)]
+    if provider != "openai":
+        return ids, []
+    ids = [i for i in ids if not VARIANT_OPENAI.search(i)]
+    versions = {i: float(m.group(1)) for i in ids if (m := OPENAI_VERSION.match(i))}
+    newest = max(versions.values(), default=0)
+    current = [i for i in ids if versions.get(i, -1) >= newest - 1]
+    return current, [i for i in ids if i not in current]
 
 
 def check_key(provider: str, key: str, base_url: str = "") -> dict:

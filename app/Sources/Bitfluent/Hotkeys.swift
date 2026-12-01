@@ -32,6 +32,16 @@ struct Shortcut: Codable, Equatable {
         return s + Self.keyName(keyCode)
     }
 
+    /// The keys in words, for people who don't read ⌃⌥⌘: "Control + Option + Command + R".
+    var spoken: String {
+        var parts: [String] = []
+        if modifiers & UInt32(controlKey) != 0 { parts.append("Control") }
+        if modifiers & UInt32(optionKey) != 0 { parts.append("Option") }
+        if modifiers & UInt32(shiftKey) != 0 { parts.append("Shift") }
+        if modifiers & UInt32(cmdKey) != 0 { parts.append("Command") }
+        return (parts + [Self.keyName(keyCode)]).joined(separator: " + ")
+    }
+
     private static let named: [Int: String] = [
         kVK_Return: "↩", kVK_Tab: "⇥", kVK_Space: "Space", kVK_Delete: "⌫", kVK_Escape: "⎋",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",

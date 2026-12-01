@@ -325,7 +325,7 @@ private struct TryItPage: View {
             HStack(spacing: 6) {
                 Text("Press")
                 Keycap(HotkeyAction.rewrite.shortcut.display)
-                Text("to rewrite this for")
+                Text("(\(HotkeyAction.rewrite.shortcut.spoken)) to rewrite this for")
                 Picker("Target", selection: $lab) {
                     ForEach(targets, id: \.lab) { Text($0.model).tag($0.lab) }
                 }

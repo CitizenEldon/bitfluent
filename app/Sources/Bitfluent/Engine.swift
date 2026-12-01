@@ -202,6 +202,7 @@ struct ModelInfo: Codable, Equatable, Identifiable {
 struct ModelsReply: Codable, Equatable {
     var suggested: [ModelInfo] = []
     var all: [ModelInfo] = []
+    var older: [ModelInfo]?  // undated models more than a generation behind (OpenAI)
     var error: String?  // the provider refused the models-list call made with the stored key
 }
 
@@ -507,6 +508,16 @@ final class Engine {
         try Keychain.set(key, provider: provider)
         let _: Ok = try await post("/v1/keys", [provider: key])
         await refresh()
+    }
+
+    /// One tiny call with the exact request a rewrite makes: does this model take it?
+    func checkModel(_ model: String, effort: String?) async -> KeyCheck {
+        struct Body: Codable { var model: String; var effort: String? }
+        do {
+            return try await post("/v1/models/check", Body(model: model, effort: effort))
+        } catch {
+            return KeyCheck(ok: false, error: error.localizedDescription)
+        }
     }
 
     func checkKey(provider: String, key: String, baseURL: String? = nil) async -> KeyCheck {
