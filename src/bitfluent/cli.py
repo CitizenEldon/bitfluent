@@ -17,10 +17,10 @@ def _print(obj) -> None:
     print(json.dumps(obj, indent=2, ensure_ascii=False))
 
 
-def cmd_serve(_args) -> None:
+def cmd_serve(args) -> None:
     from .service import serve
 
-    serve()
+    serve(app=args.app)
 
 
 def cmd_rewrite(args) -> None:
@@ -110,7 +110,9 @@ def cmd_restart(_args) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(prog="bitfluent")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("serve", help="run the background service (the LaunchAgent runs this)").set_defaults(fn=cmd_serve)
+    s = sub.add_parser("serve", help="run the background service (the LaunchAgent runs this)")
+    s.add_argument("--app", action="store_true", help="run as the Mac app's engine (SPEC §10)")
+    s.set_defaults(fn=cmd_serve)
 
     r = sub.add_parser("rewrite", help="rewrite a draft from stdin or a file through the service")
     r.add_argument("file", nargs="?", help="draft file (default: stdin)")

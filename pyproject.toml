@@ -1,7 +1,7 @@
 [project]
 name = "bitfluent"
 version = "0.1.0"
-description = "Add your description here"
+description = "Rewrites a prompt in place for the AI model it's going to, from a hotkey."
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.8.0",
@@ -9,6 +9,7 @@ dependencies = [
     "google-genai>=3.3.0",
     "markdownify>=1.2.3",
     "openai>=3.51.0",
+    "prompting-guides",
 ]
 
 [project.scripts]
@@ -22,3 +23,6 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.uv.sources]
+prompting-guides = { path = "../prompting-guides", editable = true }

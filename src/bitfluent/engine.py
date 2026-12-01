@@ -4,14 +4,16 @@ import json
 import logging
 import threading
 import time
+import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from . import config as config_mod
-from . import guidance, keys, paths, pricing, prompt
+from . import guidance, guides, history, keys, paths, pricing, prompt
 from .backends.base import Backend, BackendError, Completion
-from .targets import Surface, Target, resolve
+from .targets import DEFAULT_BY_LAB, MODEL_NAMES, Surface, Target, resolve
 
 log = logging.getLogger(__name__)
 HISTORY_MAX_BYTES = 5_000_000
@@ -31,13 +33,19 @@ def _make_backend(provider: str, key: str, cfg: dict) -> Backend:
         from .backends.gemini_backend import GeminiBackend
 
         return GeminiBackend(key)
+    if provider == "custom":
+        from .backends.custom_backend import CustomBackend
+
+        return CustomBackend(key, (cfg.get("custom_provider") or {}).get("base_url", ""))
     raise ValueError(provider)
 
 
 class Engine:
-    def __init__(self, cfg: dict | None = None):
-        self.cfg = cfg or config_mod.load()
+    def __init__(self, cfg: dict | None = None, app_mode: bool = False):
+        self.app_mode = app_mode  # run by the Mac app: keys come from it, the pack may be the app's own
+        self.cfg = self._config(cfg)
         self.backends: dict[str, Backend] = {}
+        self.keys: dict[str, str] = {}  # app mode only, in memory
         self.pack = guidance.from_config(self.cfg)
         self._guidance: dict[tuple, str] = {}
         self._lock = threading.Lock()
@@ -46,6 +54,7 @@ class Engine:
     def load_keys(self) -> dict[str, bool]:
         cli = self.cfg.get("onepassword", {}).get("cli", "op")
         found = keys.load(self.cfg["keys"], str(Path(cli).expanduser()) if "/" in cli else cli)
+        self.keys = dict(found)
         for provider, key in found.items():
             try:
                 self.backends[provider] = _make_backend(provider, key, self.cfg)
@@ -57,11 +66,40 @@ class Engine:
         index = self.pack.index  # raises if the pack isn't installed
         return {"pack": str(self.pack.root), "pages": len(index.get("pages", [])), "generated_at": index.get("generated_at")}
 
+    def _config(self, cfg: dict | None = None) -> dict:
+        cfg = cfg or config_mod.load()
+        if self.app_mode:
+            cfg.setdefault("guidance", {})["pack"] = str(guides.pack_path())
+        return cfg
+
+    def set_keys(self, new: dict[str, str | None]) -> list[str]:
+        """App mode: keys handed over by the app (from the Keychain). None or "" removes a key."""
+        with self._lock:
+            for provider, key in new.items():
+                if key:
+                    self.keys[provider] = key
+                else:
+                    self.keys.pop(provider, None)
+            self._build_backends()
+            return sorted(self.backends)
+
+    def _build_backends(self) -> None:
+        self.backends = {}
+        for provider, key in self.keys.items():
+            if provider == "custom" and not (self.cfg.get("custom_provider") or {}).get("base_url"):
+                continue
+            try:
+                self.backends[provider] = _make_backend(provider, key, self.cfg)
+            except Exception as exc:  # noqa: BLE001 - keep the other backends usable
+                log.error("backend %s failed to start: %s", provider, exc)
+
     def reload(self) -> None:
         with self._lock:
-            self.cfg = config_mod.load()
+            self.cfg = self._config()
             self.pack = guidance.from_config(self.cfg)
             self._guidance.clear()
+            if self.app_mode:
+                self._build_backends()
 
     def target_for(self, surface: Surface | None, model_label: str = "", lab: str = "") -> Target:
         return guidance.apply_aliases(resolve(surface or Surface(), model_label=model_label, lab_override=lab), self.pack)
@@ -80,7 +118,7 @@ class Engine:
                  cache_key: str = "", json_schema: dict | None = None,
                  max_output_tokens: int = 16000, timeout: float | None = None,
                  cache_ttl: str = "") -> Completion:
-        provider = config_mod.provider_for(model)
+        provider = config_mod.provider_for(model, self.cfg)
         backend = self.backends.get(provider)
         if backend is None:
             raise BackendError(f"no API key loaded for {provider}")
@@ -100,7 +138,7 @@ class Engine:
         raise AssertionError("unreachable")
 
     def cache_ttl(self, model: str, override: str = "") -> str:
-        provider = config_mod.provider_for(model)
+        provider = config_mod.provider_for(model, self.cfg)
         if provider == "anthropic":
             return override or self.cfg.get("anthropic", {}).get("cache_ttl", "1h")
         return "30m" if provider == "openai" else "5m"
@@ -109,15 +147,38 @@ class Engine:
         table = self.cfg["rewriter"]
         return dict(table.get(target.lab) or table["other"])
 
+    def candidates(self, target: Target) -> list[dict]:
+        """Models to offer when the target isn't known: the lab's text models, the default first.
+        For an app with no known lab, the three big labs' defaults."""
+        models = [m for m in self.pack.index.get("models", []) if m.get("modality", "text") == "text"]
+        if target.lab == "other":
+            ids = [DEFAULT_BY_LAB[lab][1] for lab in ("anthropic", "openai", "google")]
+        else:
+            ids = [m["id"] for m in models if m["lab"] == target.lab]
+        first = target.model_key if target.model_key in ids else ""
+        ordered = ([first] if first else []) + [i for i in ids if i != first]
+        names = {m["id"]: m["name"] for m in models}
+        return [{"id": i, "name": MODEL_NAMES.get(i) or names.get(i, i)} for i in ordered]
+
+    def chosen_target(self, target: Target, model_key: str) -> Target:
+        """The target after the user picked a model in the ask step."""
+        lab = next((m["lab"] for m in self.pack.index.get("models", []) if m["id"] == model_key), target.lab)
+        name = MODEL_NAMES.get(model_key) or next(
+            (m["name"] for m in self.pack.index.get("models", []) if m["id"] == model_key), model_key)
+        return replace(target, lab=lab, model=name, model_key=model_key, source="chosen")
+
     def rewrite(self, text: str, surface: Surface | None = None, model_label: str = "",
                 context: str = "", lab: str = "", rewriter: dict | None = None,
                 core_template: str | None = None, log_history: bool = True,
-                cache_ttl: str = "") -> dict[str, Any]:
+                cache_ttl: str = "", model_key: str = "") -> dict[str, Any]:
         started = time.monotonic()
         target = self.target_for(surface, model_label, lab)
+        if model_key:
+            target = self.chosen_target(target, model_key)
         rw = rewriter or self.rewriter_for(target)
         result: dict[str, Any] = {
             "ok": False,
+            "id": uuid.uuid4().hex[:12],
             "original": text,
             "target": target.to_dict(),
             "rewriter": {"model": rw["model"], "effort": rw.get("effort", "medium")},
@@ -149,11 +210,13 @@ class Engine:
                  result["ok"], target.lab, target.model, rw["model"], result["latency_ms"],
                  result.get("cost_usd"), result.get("error"))
         result.pop("raw", None)
+        result["words"] = {"original": history.words(text), "rewrite": history.words(result.get("rewrite"))}
         return result
 
     # --- history -----------------------------------------------------------
     def _log(self, result: dict, surface: Surface | None, model_label: str, had_context: bool) -> None:
         entry = {
+            "id": result["id"],
             "time": datetime.now(UTC).isoformat(timespec="seconds"),
             "ok": result["ok"],
             "original": result["original"],

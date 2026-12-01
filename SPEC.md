@@ -172,6 +172,43 @@ Every candidate gets the same rewrite core and target guidance, at medium effort
 
 **Budget:** about $10–15 per full run, approved. Stop and ask before exceeding $20.
 
+### 9. Mac app (`app/`, Bitfluent.app)
+The native front end replaces Hammerspoon (§6) and the OCR helper (§7). Design: `design/round-3/` (`feedback.html` capsule and menu, `window.html` History, Stats and Settings, `first-run.html`); decisions are listed on its `index.html`.
+
+- **Shape:** Swift 6, SwiftUI with AppKit where needed, macOS 27, a menu-bar extra (`LSUIElement`; Dock icon only while the window is open). Swift package in `app/`, built into a bundle by `app/build.sh` with Xcode's toolchain (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`).
+- **Engine:** the app starts the Python engine as a child process (`bitfluent serve --app`) and talks to it over the API in §10. In the bundle the engine is `Contents/Resources/engine/bin/python3 -I -m bitfluent`, a relocatable CPython 3.13 with this package, `prompting-guides` and their dependencies installed. In development, `BITFLUENT_ENGINE` names the command instead (for example `~/Developer/bitfluent/.venv/bin/bitfluent`).
+- **Keys:** stored by the app in the Keychain (generic password, service `Bitfluent`, account = provider id; this-device-only, not synchronised) and handed to the engine in memory (§10). The engine never reads the Keychain, and keys never go into a file, environment variable or log.
+- **Hotkeys** (user-definable in Settings › Shortcuts): ⌃⌥⌘R rewrite, ⌃⌥⌘Z restore the original, ⌃⌥⌘V paste the last rewrite.
+- **Capture:** the focused element's selected text through Accessibility (`AXSelectedText`, its `AXSelectedTextRange` and the full `AXValue`); if there is no selection, the whole text box; if Accessibility gives nothing, the ⌘C fallback with the pasteboard saved and restored.
+- **Detection and context:** as §2 and §6: bundle ID, browser URL (AppleScript), terminal agent on the front tab's TTY, the model picker's label and the last turns of the conversation through Accessibility (`AXManualAccessibility` for Electron apps), then Vision OCR of the window (in process, ScreenCaptureKit) when Accessibility is empty.
+- **Asking first:** when `/v1/target` says the target is not known (no readable picker label and no configured model), the capsule asks which model before any call is made: Return or the rewrite shortcut accepts the first, number keys pick another, Esc cancels. Settings › General can turn asking off; then the default target is used and the capsule says "Targeted <model>".
+- **Feedback:** a capsule in a non-activating `NSPanel` (level `.screenSaver`, all Spaces, full-screen auxiliary) placed on the top edge of the text box from its `AXFrame`, falling back to the bottom centre of the window. A tinted material, since glass in a non-key panel looks frosted. Basic: "Rewriting prompt" with seconds and the usual time, then "Prompt rewritten · Undo". Detailed (Settings › General): target, rewriter, time, cost and word count. Errors say what happened and offer Retry.
+- **Replace:** write the whole `AXValue` of the captured element (text before the selection + rewrite + text after), whether or not the app is still frontmost, then read it back. If the read-back differs, show "Couldn't replace your prompt in <app>" and keep the rewrite for ⌃⌥⌘V. If the element's text changed between capture and the result, don't write: show "You edited the text while it was being rewritten, so it wasn't replaced". Never press Enter.
+- **Window:** History (basic list, and a table with a Rewrite column, Original optional, totals in a status bar), Stats (today and last 30 days: count, cost, average time), Settings (General, Rewriter, Apps, Shortcuts, API Keys, Guidance), as drawn.
+- **First run:** welcome, Accessibility and Screen Recording, one API key (checked with the provider), guidance install with a bar per lab, a trial rewrite that also teaches the shortcuts.
+- **Start at login:** `SMAppService.mainApp`.
+- **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
+
+### 10. Engine API (app mode)
+`bitfluent serve --app` binds `127.0.0.1` on a free port, takes its bearer token from `BITFLUENT_TOKEN`, prints one JSON line `{"port": N}` to stdout when listening, reads one JSON line of keys from stdin (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; missing or empty = not set), and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
+
+| Method and path | Body or query | Returns |
+|---|---|---|
+| `GET /v1/health` | | version, providers with keys, pack (`pages`, `labs`, `generated_at`, `path`), settings summary |
+| `POST /v1/target` | `surface`, `model_label`, `lab` (as `/v1/rewrite`) | `target` (with `source`: label, configured, chosen or default), `rewriter`, `known` (bool), `candidates` (text models of the target's lab, default first: `id`, `name`), `typical_latency_ms` (median of the rewriter's last 20) |
+| `POST /v1/rewrite` | `text`, `surface`, `model_label`, `context`, `lab`, optional `model_key` (from the ask step) | as before, plus `id` (history entry) and `words` (`original`, `rewrite`) |
+| `GET /v1/history` | `limit`, `before` (id) | entries, newest first: `id`, `time`, `ok`, `app`, `target`, `rewriter`, `original`, `rewrite`, `error`, `latency_ms`, `cost_usd`, `words` |
+| `POST /v1/history/clear` | | |
+| `GET /v1/stats` | | `today`, `last_30_days` and `all_time` (`count`, `failed`, `cost_usd`, `avg_cost_usd`, `avg_latency_ms`, `typical_latency_ms`, `words_in`, `words_out`), `by_target`, `by_rewriter`, `daily` |
+| `GET /v1/settings` / `POST /v1/settings` | `rewriters` (`{lab: {model, effort}}`, labs plus `other`), `custom_provider` (`name`, `base_url`, `model`) or null | current settings; POST writes the user `config.toml` and reloads |
+| `POST /v1/keys` | `{provider: key or null}` | providers with keys |
+| `POST /v1/keys/check` | `provider`, `key`, `base_url` (custom) | `ok`, `error`: a models-list call with that key |
+| `GET /v1/models` | `provider` | `suggested` (starred, from `[suggested]` in `config.toml`: `id`, `name`, `efforts`, `default_effort`; empty `efforts` = no known levels), `all` (text-model ids from the provider's models list, when a key is set) |
+| `POST /v1/guides/install` | | starts installing or updating the pack in the background |
+| `GET /v1/guides/status` | | `state` (`idle`, `running`, `done`, `failed`), `labs` (`lab`, `name`, `done`, `total`, `failed`), `pages`, `generated_at`, `path`, `managed_by` (`app` or `prompting-guides`), `error` |
+
+The pack is `~/.agents/skills/prompting-guides` when it exists (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and updates while it runs (hourly signal check, daily full refresh). The custom provider is any OpenAI-compatible Chat Completions endpoint.
+
 ## Later (not version 1)
 - Integrations: dictation-app scripts or commands, PopClip extension, Raycast script command, an MCP server that returns guidance and rewrites text.
 - Picker-label reading for the newer labs' web chats, and their documented default models once published.

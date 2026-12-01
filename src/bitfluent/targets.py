@@ -23,6 +23,7 @@ class Target:
     model_key: str  # model id as the guidance pack names it, e.g. "claude-opus-5-5"; "@alias"; or ""
     surface: str  # human description, e.g. "the Claude desktop app"
     surface_tag: str = ""  # chatgpt, codex, claude-code, antigravity, gemini-app, ... (guidance "surfaces")
+    source: str = ""  # how the model was found: label, configured, chosen (by the user), or default
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -203,9 +204,9 @@ def model_from_label(lab: str, label: str) -> str | None:
     return None
 
 
-def _target(lab: str, model_id: str, desc: str, tag: str) -> Target:
+def _target(lab: str, model_id: str, desc: str, tag: str, source: str) -> Target:
     name = MODEL_NAMES.get(model_id) or (DEFAULT_BY_LAB[lab][0] if not model_id or model_id.startswith("@") else model_id)
-    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag)
+    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag, source=source)
 
 
 def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> Target:
@@ -216,11 +217,11 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
         lab = "other"
     picked = model_from_label(lab, model_label)
     if picked:
-        return _target(lab, picked, desc, tag)
+        return _target(lab, picked, desc, tag, "label")
     configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
     if configured and configured in MODEL_NAMES:
-        return _target(lab, configured, desc, tag)
+        return _target(lab, configured, desc, tag, "configured")
     if tag in DEFAULT_BY_TAG:
-        return _target(lab, DEFAULT_BY_TAG[tag], desc, tag)
+        return _target(lab, DEFAULT_BY_TAG[tag], desc, tag, "default")
     name, model_id = DEFAULT_BY_LAB[lab]
-    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag)
+    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag, source="default")

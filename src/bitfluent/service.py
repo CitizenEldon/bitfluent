@@ -3,16 +3,23 @@
 import hmac
 import json
 import logging
+import os
 import secrets
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, guidance, paths, pricing
+from . import __version__, config, guidance, guides, history, paths, pricing, providers
 from .backends.base import BackendError
 from .engine import Engine
 from .targets import Surface
+
+
+def _surface(body: dict) -> Surface:
+    s = body.get("surface") or {}
+    return Surface(**{k: str(s.get(k) or "") for k in Surface.__dataclass_fields__})
 
 log = logging.getLogger("bitfluent")
 MAX_BODY = 2_000_000
@@ -40,6 +47,7 @@ def setup_logging() -> None:
 class Handler(BaseHTTPRequestHandler):
     engine: Engine
     token: str
+    guides: guides.Guides
     server_version = f"bitfluent/{__version__}"
 
     def log_message(self, fmt, *args):  # route http.server's access log to our logger
@@ -70,17 +78,61 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             return self._send(401, {"ok": False, "error": "unauthorized"})
         url = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/v1/health":
+            try:
+                pack = self.engine.warm_guidance() | {"labs": len(self.engine.pack.index.get("labs", []))}
+            except RuntimeError:
+                pack = None
             return self._send(200, {
                 "ok": True,
                 "version": __version__,
                 "backends": sorted(self.engine.backends),
                 "rewriters": self.engine.cfg["rewriter"],
+                "pack": pack,
             })
         if url.path == "/v1/history":
-            n = int(parse_qs(url.query).get("n", ["1"])[0])
-            return self._send(200, {"ok": True, "entries": self.engine.last(max(1, min(n, 50)))})
+            if "n" in q:  # the CLI's raw entries
+                return self._send(200, {"ok": True, "entries": self.engine.last(max(1, min(int(q["n"]), 50)))})
+            limit = max(1, min(int(q.get("limit", 50)), 500))
+            return self._send(200, {"ok": True, "entries": history.page(limit, q.get("before", ""))})
+        if url.path == "/v1/stats":
+            return self._send(200, {"ok": True, **history.stats()})
+        if url.path == "/v1/settings":
+            return self._send(200, self._settings())
+        if url.path == "/v1/models":
+            return self._send(200, self._models(q.get("provider", "")))
+        if url.path == "/v1/guides/status":
+            return self._send(200, {"ok": True, **self.guides.status(), **(self._pack_info() or {})})
         return self._send(404, {"ok": False, "error": "not found"})
+
+    def _pack_info(self) -> dict | None:
+        try:
+            info = self.engine.warm_guidance()
+        except RuntimeError:
+            return None
+        return {"pages": info["pages"], "generated_at": info["generated_at"]}
+
+    def _settings(self) -> dict:
+        cfg = self.engine.cfg
+        return {"ok": True, "rewriters": cfg["rewriter"], "custom_provider": cfg.get("custom_provider") or None,
+                "providers": sorted(self.engine.backends)}
+
+    def _models(self, provider: str) -> dict:
+        if provider not in providers.PROVIDERS:
+            return {"ok": False, "error": f"unknown provider {provider!r}"}
+        cfg, pack_models = self.engine.cfg, self.engine.pack.index.get("models", []) if self._pack_info() else []
+        custom = cfg.get("custom_provider") or {}
+        starred = [custom["model"]] if provider == "custom" and custom.get("model") else \
+            cfg.get("suggested", {}).get(provider, [])
+        out = {"ok": True, "suggested": [providers.model_info(pack_models, m) for m in starred], "all": []}
+        key = self.engine.keys.get(provider)
+        if key:
+            try:
+                out["all"] = providers.list_models(provider, key, custom.get("base_url", ""))
+            except Exception as exc:  # noqa: BLE001
+                out["error"] = (getattr(exc, "message", None) or str(exc))[:300]
+        return out
 
     def do_POST(self):  # noqa: N802
         if not self._authorized():
@@ -94,21 +146,57 @@ class Handler(BaseHTTPRequestHandler):
         if ttl not in ("", "5m", "1h"):
             return self._send(400, {"ok": False, "error": "cache_ttl must be 5m or 1h"})
         if path == "/v1/rewrite":
-            s = body.get("surface") or {}
-            surface = Surface(**{k: str(s.get(k) or "") for k in Surface.__dataclass_fields__})
             result = self.engine.rewrite(
-                body.get("text", ""), surface=surface, model_label=body.get("model_label", ""),
+                body.get("text", ""), surface=_surface(body), model_label=body.get("model_label", ""),
                 context=body.get("context", ""), lab=body.get("lab", ""),
                 rewriter=body.get("rewriter"), core_template=body.get("core_template"),
-                log_history=body.get("log_history", True), cache_ttl=ttl,
+                log_history=body.get("log_history", True), cache_ttl=ttl, model_key=body.get("model_key", ""),
             )
             return self._send(200, result)
         if path == "/v1/target":
             # Fast: which target and rewriter a /v1/rewrite with the same body would use.
-            s = body.get("surface") or {}
-            surface = Surface(**{k: str(s.get(k) or "") for k in Surface.__dataclass_fields__})
-            target = self.engine.target_for(surface, body.get("model_label", ""), body.get("lab", ""))
-            return self._send(200, {"ok": True, "target": target.to_dict(), "rewriter": self.engine.rewriter_for(target)})
+            target = self.engine.target_for(_surface(body), body.get("model_label", ""), body.get("lab", ""))
+            if body.get("model_key"):
+                target = self.engine.chosen_target(target, body["model_key"])
+            rw = self.engine.rewriter_for(target)
+            try:
+                candidates = self.engine.candidates(target)
+            except RuntimeError:
+                candidates = []
+            return self._send(200, {
+                "ok": True, "target": target.to_dict(), "rewriter": rw,
+                "known": target.source in ("label", "configured", "chosen"), "candidates": candidates,
+                "typical_latency_ms": history.typical_latency_ms(rw["model"]),
+            })
+        if path == "/v1/history/clear":
+            history.clear()
+            return self._send(200, {"ok": True})
+        if path == "/v1/settings":
+            changes = {}
+            if "rewriters" in body:
+                changes["rewriter"] = body["rewriters"]
+            if "custom_provider" in body:
+                changes["custom_provider"] = body["custom_provider"]
+                if body["custom_provider"] is None:  # a removed provider leaves no rewriter pointing at it
+                    old = (self.engine.cfg.get("custom_provider") or {}).get("model")
+                    default = config.load_base()["rewriter"]
+                    changes.setdefault("rewriter", {}).update(
+                        {lab: default.get(lab, default["other"]) for lab, rw in self.engine.cfg["rewriter"].items()
+                         if rw.get("model") == old})
+            try:
+                config.save_user(changes)
+            except (TypeError, ValueError) as exc:
+                return self._send(400, {"ok": False, "error": str(exc)})
+            self.engine.reload()
+            return self._send(200, self._settings())
+        if path == "/v1/keys":
+            return self._send(200, {"ok": True, "providers": self.engine.set_keys(body)})
+        if path == "/v1/keys/check":
+            return self._send(200, providers.check_key(body.get("provider", ""), body.get("key", ""),
+                                                       body.get("base_url", "")))
+        if path == "/v1/guides/install":
+            started = self.guides.start(full=True)
+            return self._send(200, {"ok": True, "started": started})
         if path == "/v1/complete":
             # Generic model call for the eval harness (judges, candidate rewriters).
             try:
@@ -138,12 +226,16 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"ok": False, "error": "not found"})
 
 
-def serve() -> None:
+def serve(app: bool = False) -> None:
+    """Run the HTTP service. With app=True (the Mac app's child process, SPEC §10): a free port printed
+    as one JSON line, the token from BITFLUENT_TOKEN, keys as one JSON line on stdin, exit when stdin closes."""
     setup_logging()
-    token = ensure_token()
-    engine = Engine()
-    status = engine.load_keys()
-    log.info("service starting, version %s, keys: %s", __version__, status)
+    token = os.environ.get("BITFLUENT_TOKEN", "") if app else ensure_token()
+    if app and len(token) < 16:
+        raise SystemExit("BITFLUENT_TOKEN missing or too short")
+    engine = Engine(app_mode=app)
+    if not app:
+        log.info("service starting, version %s, keys: %s", __version__, engine.load_keys())
 
     def warm():
         try:
@@ -157,14 +249,33 @@ def serve() -> None:
             except Exception as exc:  # noqa: BLE001
                 log.error("guidance for %s unavailable: %s", lab, exc)
 
-    threading.Thread(target=warm, daemon=True).start()
     Handler.engine = engine
     Handler.token = token
-    host, port = engine.cfg["service"]["host"], int(engine.cfg["service"]["port"])
+    Handler.guides = guides.Guides(on_change=lambda: (engine.reload(), warm()))
+    host, port = engine.cfg["service"]["host"], 0 if app else int(engine.cfg["service"]["port"])
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("refusing to listen on a non-loopback address")
     ThreadingHTTPServer.request_queue_size = 64  # default 5 resets bursts of parallel eval calls
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
-    log.info("listening on http://%s:%s", host, port)
-    httpd.serve_forever()
+    log.info("listening on http://%s:%s", host, httpd.server_port)
+    if not app:
+        threading.Thread(target=warm, daemon=True).start()
+        httpd.serve_forever()
+        return
+
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    print(json.dumps({"port": httpd.server_port}), flush=True)
+    line = sys.stdin.readline()
+    try:
+        keys = json.loads(line) if line.strip() else {}
+    except json.JSONDecodeError:
+        keys = {}
+    log.info("app engine starting, version %s, keys: %s", __version__, engine.set_keys(keys))
+    threading.Thread(target=warm, daemon=True).start()
+    if guides.app_owned():
+        Handler.guides.keep_current()
+    for _ in sys.stdin:  # the app may send nothing more; EOF means it quit
+        pass
+    log.info("app closed the engine's stdin; exiting")
+    httpd.shutdown()

@@ -1,0 +1,104 @@
+"""The prompting-guides pack for the app: where it lives, installing it with progress, keeping it current.
+
+A pack at ~/.agents/skills/prompting-guides (the prompting-guides tool's own install, with its own
+watcher) is used as is. Otherwise the engine keeps its own copy in Application Support, installed on
+request and updated while the engine runs: signals hourly, everything daily (SPEC §10).
+"""
+
+import logging
+import os
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from . import paths
+
+log = logging.getLogger(__name__)
+SHARED_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
+APP_PACK = paths.SUPPORT / "prompting-guides"
+MANIFEST_URL = "https://raw.githubusercontent.com/CitizenEldon/prompting-guides/main/manifest.toml"
+LATEST_MANIFEST = paths.SUPPORT / "prompting-guides-manifest.toml"
+CHECK_EVERY_S = 3600
+
+
+def pack_path() -> Path:
+    return SHARED_PACK if (SHARED_PACK / "index.json").exists() else APP_PACK
+
+
+def app_owned() -> bool:
+    return pack_path() == APP_PACK
+
+
+class Guides:
+    """Install and update state for the app-owned pack; one per engine."""
+
+    def __init__(self, on_change=None):
+        self.on_change = on_change or (lambda: None)
+        self._lock = threading.Lock()
+        self.state, self.error, self.labs = "idle", "", {}
+        self._thread: threading.Thread | None = None
+
+    def status(self) -> dict:
+        with self._lock:
+            labs = [dict(v) for v in self.labs.values()]
+            return {"state": self.state, "error": self.error, "labs": labs, "path": str(pack_path()),
+                    "managed_by": "app" if app_owned() else "prompting-guides"}
+
+    def start(self, full: bool = True) -> bool:
+        """Install or update in the background; False if a run is already going."""
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return False
+            self.state, self.error = "running", ""
+            self._thread = threading.Thread(target=self._run, args=(full,), daemon=True)
+            self._thread.start()
+            return True
+
+    def _manifest(self):
+        from prompting_guides import core
+
+        try:  # the newest model and page list, so new models arrive without an app update
+            with urllib.request.urlopen(urllib.request.Request(MANIFEST_URL, headers={"User-Agent": core.USER_AGENT}),
+                                        timeout=15) as resp:
+                text = resp.read().decode()
+            core.tomllib.loads(text)
+            LATEST_MANIFEST.write_text(text)
+        except Exception as exc:  # noqa: BLE001 - fall back to the last copy or the one shipped
+            log.warning("latest manifest unavailable: %s", exc)
+        return core.load_manifest(LATEST_MANIFEST if LATEST_MANIFEST.exists() else core.MANIFEST)
+
+    def _run(self, full: bool) -> None:
+        os.environ.setdefault("PROMPTING_GUIDES_STATE", str(paths.SUPPORT / "prompting-guides-state.json"))
+        try:
+            from prompting_guides import core
+
+            core.STATE = Path(os.environ["PROMPTING_GUIDES_STATE"])
+            manifest = self._manifest()
+            names = {lab.id: lab.name for lab in manifest.labs}
+
+            def progress(lab, done, total, failed):
+                with self._lock:
+                    self.labs[lab] = {"lab": lab, "name": names.get(lab, lab), "done": done, "total": total,
+                                      "failed": failed}
+
+            APP_PACK.mkdir(parents=True, exist_ok=True)
+            result = core.watch(APP_PACK, force_full=full, manifest=manifest, use_git=False,
+                                notify_changes=False, progress=progress)
+            log.info("guides %s: %s", "installed" if full else "checked", result.get("summary") or "no changes")
+            with self._lock:
+                self.state = "done"
+            self.on_change()
+        except Exception as exc:  # noqa: BLE001
+            log.exception("guides update failed")
+            with self._lock:
+                self.state, self.error = "failed", str(exc)[:300]
+
+    def keep_current(self) -> None:
+        """Hourly pass for the app-owned pack (core.watch decides between signals and a full refresh)."""
+        def loop():
+            while True:
+                time.sleep(CHECK_EVERY_S)
+                if app_owned() and (APP_PACK / "index.json").exists():
+                    self.start(full=False)
+        threading.Thread(target=loop, daemon=True).start()
