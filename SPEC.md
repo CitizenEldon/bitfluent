@@ -111,7 +111,7 @@ Strip the tags before pasting. If the tags are missing or the output looks like 
 
 Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-hour TTL.
 
-**Default rewriter:** Gemini 4 Neon at `low` thinking for every target lab (user chose Neon on 2026-11-30 to replace Argon, whose price doubles after that date; `low` because higher levels gave no visibly better rewrites on 8 dictations and were much slower). Before that: Gemini 4 Argon at medium (user decision 2026-11-15, after the answer-based comparison in `eval/reports/2026-11-14-answers/`, where Argon's rewrites got the best answers). Set per target lab in `config.toml`. Earlier routing: same-lab defaults, then the prompt-level comparison's per-lab picks (Opus 5.5, Argon, Terra).
+**Default rewriter:** Gemini 4 Hydrogen at `low` thinking for every target lab (owner's choice on 2026-12-01: Neon low waited ~15 s before its first token and took 7–35 s, Hydrogen low 2.4–7.4 s at half the cost; `eval/reports/2026-12-01-speed/`). Neon low was the default from 2026-11-30. Before that: Gemini 4 Argon at medium (user decision 2026-11-15, after the answer-based comparison in `eval/reports/2026-11-14-answers/`, where Argon's rewrites got the best answers). Set per target lab in `config.toml`. Earlier routing: same-lab defaults, then the prompt-level comparison's per-lab picks (Opus 5.5, Argon, Terra).
 
 ### 6. Detection and context (front end)
 - **Detection:** the frontmost app's bundle ID; in browsers, the current tab's URL (the window's `AXDocument`, else AppleScript); in terminals, the agent CLI running on the front tab's TTY (`ps -t`).

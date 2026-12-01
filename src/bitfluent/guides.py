@@ -52,6 +52,7 @@ class Guides:
                 row["total"] += 1
                 row["failed"] += 1 if page.get("stale") else 0
                 row["last_changed"] = max(row["last_changed"], page.get("fetched_at", ""))
+                row.setdefault("pages", []).append({"title": page.get("title") or page["slug"], "url": page["url"]})
             labs = list(per.values())
         with self._lock:
             return {"state": self.state, "error": self.error, "labs": labs, "path": str(pack_path()),

@@ -222,6 +222,6 @@ extension Notification.Name {
 
 import os
 
-enum Log {
+nonisolated enum Log {
     static let app = Logger(subsystem: "io.github.citizeneldon.Bitfluent", category: "app")
 }

@@ -22,6 +22,7 @@ struct CapsuleContent {
     var usual: Double?  // seconds a rewrite usually takes
     var actions: [Action] = []
     var choices: [Choice] = []
+    var onCancel: (() -> Void)?  // while rewriting: an X appears on hover
 }
 
 @Observable
@@ -37,7 +38,8 @@ final class CapsulePanel {
     private let margin: CGFloat = 28  // room for the shadow
 
     private lazy var panel: NSPanel = {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        let panel = ClickablePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.becomesKeyOnlyIfNeeded = true  // buttons work; keyboard focus stays in the app you're typing in
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary]
         panel.hidesOnDeactivate = false
@@ -122,6 +124,12 @@ final class MenuAction: NSObject {
 }
 
 /// Lets a click act on the capsule although its panel is never the key window.
+/// A borderless panel only delivers clicks to its buttons if it may become key; with
+/// becomesKeyOnlyIfNeeded it never actually does for a button click.
+private final class ClickablePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 private final class FirstMouseHostingView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -178,6 +186,15 @@ struct CapsuleView: View {
                         .background(index == 0 ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.primary.opacity(0.09)), in: Capsule())
                     }
                     .padding(.leading, index == 0 ? 4 : 0)
+                }
+                if let cancel = content.onCancel {
+                    // Always there while rewriting, so it can't vanish under the pointer; faint until hovered.
+                    Button(action: cancel) {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(.secondary)
+                            .opacity(model.hovering ? 1 : 0.45)
+                    }
+                    .help("Stop rewriting (Esc); your text stays as it is")
+                    .accessibilityLabel("Stop rewriting")
                 }
                 ForEach(Array(content.actions.enumerated()), id: \.offset) { _, action in
                     Rectangle().fill(.primary.opacity(0.12)).frame(width: 0.5, height: 14).padding(.horizontal, 2)

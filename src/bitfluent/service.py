@@ -134,8 +134,10 @@ class Handler(BaseHTTPRequestHandler):
         key = self.engine.keys.get(provider)
         if key:
             try:
-                out["all"], out["older"] = providers.split_current(
-                    provider, providers.list_models(provider, key, custom.get("base_url", "")))
+                named = dict(providers.list_named(provider, key, custom.get("base_url", "")))
+                groups = providers.split_current(provider, sorted(named))
+                for field, ids in zip(("all", "older", "dated"), groups):
+                    out[field] = [{"id": i, "name": named[i]} for i in ids]
             except Exception as exc:  # noqa: BLE001
                 out["error"] = (getattr(exc, "message", None) or str(exc))[:300]
         return out

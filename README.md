@@ -19,7 +19,7 @@ A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten
 3. The first-run window walks you through the rest:
    - **Accessibility** (required): reads the text box, the model picker and recent messages, and replaces your text.
    - **Screen Recording** (optional): reads the window with on-device text recognition when an app exposes no text.
-   - **An API key** for at least one rewriter: Google (default rewriter, Gemini 4 Neon), OpenAI or Anthropic, or any OpenAI-compatible endpoint. Keys are kept in your Keychain and used only for rewriting.
+   - **An API key** for at least one rewriter: Google (default rewriter, Gemini 4 Hydrogen), OpenAI or Anthropic, or any OpenAI-compatible endpoint. Keys are kept in your Keychain and used only for rewriting.
    - **The guidance library**: about 170 official prompting pages from 12 labs, downloaded to your Mac in under a minute and kept up to date.
 4. Try the practice rewrite on the last page.
 

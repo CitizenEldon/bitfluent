@@ -203,6 +203,7 @@ struct ModelsReply: Codable, Equatable {
     var suggested: [ModelInfo] = []
     var all: [ModelInfo] = []
     var older: [ModelInfo]?  // undated models more than a generation behind (OpenAI)
+    var dated: [ModelInfo]?  // dated snapshots, e.g. GPT-4.1 (2025-04-14)
     var error: String?  // the provider refused the models-list call made with the stored key
 }
 
@@ -213,6 +214,9 @@ struct GuideLab: Codable, Equatable, Identifiable {
     var total = 0
     var failed: Int?
     var lastChanged: String?  // ISO date and time, or empty
+    var pages: [GuidePage]?
+
+    struct GuidePage: Codable, Equatable, Hashable { var title: String; var url: String }
     var id: String { lab }
     var changed: Date? { lastChanged.flatMap { ISO8601DateFormatter().date(from: $0) ?? ISO8601DateFormatter().date(from: $0 + "Z") } }
     /// "Anthropic (Claude)" → "Anthropic".

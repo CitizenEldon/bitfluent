@@ -109,9 +109,21 @@ final class Rewriter {
         run { await Clipboard.paste(last.rewrite) }
     }
 
+    private var current: Task<Void, Never>?
+
+    /// Stops the rewrite in progress: the request is dropped and the text stays as it is.
+    private func cancelRewrite() {
+        guard busy else { return }
+        if pendingChoice != nil { return choose(nil) }  // Esc while asking: just stop asking
+        current?.cancel()
+        Log.app.info("rewrite cancelled")
+        show(.init(icon: .restored, text: "Stopped. Your text is unchanged."), at: capsulePlace ?? Place(), for: 1.5)
+    }
+    private var capsulePlace: Place?
+
     private func run(_ work: @escaping () async -> Void) {
         busy = true
-        Task {
+        current = Task {
             await work()
             busy = false
         }
@@ -154,6 +166,14 @@ final class Rewriter {
             capture.box = (value, NSRange(location: 0, length: (value as NSString).length))
         } else if let copied = await Clipboard.copySelection(), !copied.isBlank {
             capture.text = copied
+        } else if element == nil, Access.chatApps.contains(bundleID) {
+            // A chat window with no Accessibility tree (ChatGPT's Codex windows) and nothing selected:
+            // the cursor is in the message box, so take its whole text; the rewrite is pasted over it.
+            await Keys.waitForModifiersReleased()
+            Keys.press(0, .maskCommand)  // A
+            try? await Task.sleep(for: .milliseconds(80))
+            guard let copied = await Clipboard.copySelection(), !copied.isBlank else { return nil }
+            capture.text = copied
         } else {
             return nil
         }
@@ -178,12 +198,18 @@ final class Rewriter {
     // MARK: Rewrite
 
     private func rewrite(in app: NSRunningApplication) async {
+        // Esc stops the rewrite, only while it runs (like the model question's keys).
+        Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })])
+        defer { Hotkeys.shared.clear("busy") }
+        capsulePlace = nil
         guard let capture = await capture(app) else {
+            if Task.isCancelled { return }
             return show(.init(icon: .warning, text: "Select some text first"), at: place(for: nil), for: 2.5)
         }
         let started = Date()
         let spot = place(for: capture)
         show(busyContent(started: started), at: spot)
+        capsulePlace = spot
 
         let bundleID = app.bundleIdentifier ?? ""
         var surface = await SurfaceDetector.detect(bundleID: bundleID, name: capture.appName, pid: app.processIdentifier, window: capture.window, composer: capture.element)
@@ -211,9 +237,11 @@ final class Rewriter {
         var request = Engine.RewriteRequest(text: capture.text, surface: surface, modelLabel: label, context: context.text)
 
         let reply: TargetReply
+        if Task.isCancelled { return }
         do {
             reply = try await engine.target(request)
         } catch {
+            if Task.isCancelled { return }
             return fail(error.localizedDescription, kind: nil, provider: nil, at: spot) { self.rewrite() }
         }
         var targetName = reply.target.model
@@ -238,6 +266,7 @@ final class Rewriter {
             }
         }
         readPicker = reply.known == true
+        if Task.isCancelled { return }
         await perform(
             capture, request, targetName: targetName, rewriter: reply.rewriter, usual: reply.typicalLatencyMs.map { $0 / 1000 },
             guess: guess, candidates: candidates)
@@ -255,11 +284,14 @@ final class Rewriter {
             }
         }
         let reply: RewriteReply
+        capsulePlace = place(for: capture)
         do {
             reply = try await engine.rewrite(request)
         } catch {
+            if Task.isCancelled { return }
             return fail(error.localizedDescription, kind: nil, provider: nil, at: place(for: capture), retry: retry)
         }
+        if Task.isCancelled { return }  // stopped from the capsule: leave the text alone
         guard reply.ok, let rewrite = reply.rewrite else {
             return fail(reply.error ?? "The rewrite failed", kind: reply.errorKind, provider: reply.provider, at: place(for: capture), retry: retry)
         }
@@ -327,6 +359,7 @@ final class Rewriter {
     private func busyContent(started: Date, target: String? = nil, rewriter: RewriterChoice? = nil, usual: Double? = nil) -> CapsuleContent {
         var content = CapsuleContent(icon: .busy, text: "Rewriting prompt", started: started)
         content.usual = usual
+        content.onCancel = { [weak self] in self?.cancelRewrite() }
         if Preferences.detailedCapsule, let target, let rewriter {
             content.text += " for \(target)"
             content.detail = "Rewriter: \(rewriter.displayName)" + (rewriter.effortOrNil.map { ", \(Effort.name($0).lowercased()) effort" } ?? "")

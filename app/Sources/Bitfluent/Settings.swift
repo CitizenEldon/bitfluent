@@ -276,8 +276,9 @@ struct ModelPopUp: NSViewRepresentable {
         let starred = Set(providers.flatMap { models[$0]?.suggested.map(\.id) ?? [] })
         let names = Dictionary(providers.flatMap { models[$0]?.suggested ?? [] }.map { ($0.id, $0.displayName) }) { a, _ in a }
 
-        func item(_ id: String) -> NSMenuItem {
-            let item = NSMenuItem(title: names[id] ?? ModelNames.pretty(id), action: #selector(Coordinator.pick), keyEquivalent: "")
+        let listed = Dictionary(providers.flatMap { models[$0]?.all ?? [] }.map { ($0.id, $0.displayName) }) { a, _ in a }
+        func item(_ id: String, name: String? = nil) -> NSMenuItem {
+            let item = NSMenuItem(title: name ?? names[id] ?? listed[id] ?? ModelNames.pretty(id), action: #selector(Coordinator.pick), keyEquivalent: "")
             item.target = coordinator
             item.representedObject = id
             item.state = id == selected ? .on : .off
@@ -309,12 +310,13 @@ struct ModelPopUp: NSViewRepresentable {
             let holder = NSMenuItem(title: "All \(Providers.name(provider, custom: customName)) Models", action: nil, keyEquivalent: "")
             holder.submenu = NSMenu()
             for id in all.isEmpty ? models[provider]?.suggested.map(\.id) ?? [] : all { holder.submenu?.addItem(item(id)) }
-            if let older = models[provider]?.older, !older.isEmpty {
-                holder.submenu?.addItem(.separator())
-                let olderHolder = NSMenuItem(title: "Older Models", action: nil, keyEquivalent: "")
-                olderHolder.submenu = NSMenu()
-                for model in older { olderHolder.submenu?.addItem(item(model.id)) }
-                holder.submenu?.addItem(olderHolder)
+            let groups = [("Older Models", models[provider]?.older ?? []), ("Dated Versions", models[provider]?.dated ?? [])]
+            if groups.contains(where: { !$0.1.isEmpty }) { holder.submenu?.addItem(.separator()) }
+            for (title, group) in groups where !group.isEmpty {
+                let groupHolder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                groupHolder.submenu = NSMenu()
+                for model in group { groupHolder.submenu?.addItem(item(model.id, name: model.displayName)) }
+                holder.submenu?.addItem(groupHolder)
             }
             menu.addItem(holder)
         }
@@ -712,9 +714,22 @@ struct GuidancePane: View {
                 Section {
                     row("Provider", "Pages", "Last changed").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                     ForEach(labs.sorted { ($0.total, $1.shortName) > ($1.total, $0.shortName) }) { lab in
-                        row(
-                            lab.shortName, lab.done < lab.total ? "\(lab.done) of \(lab.total)" : "\(lab.total)",
-                            lab.changed?.formatted(.dateTime.day().month(.abbreviated)) ?? "")
+                        if let pages = lab.pages, !pages.isEmpty {
+                            DisclosureGroup {
+                                ForEach(pages, id: \.self) { page in
+                                    if let url = URL(string: page.url) {
+                                        Link(page.title, destination: url).foregroundStyle(Color.brandInk).lineLimit(1)
+                                            .help(page.url)
+                                    }
+                                }
+                            } label: {
+                                row(lab.shortName, "\(lab.total)", lab.changed?.formatted(.dateTime.day().month(.abbreviated)) ?? "")
+                            }
+                        } else {
+                            row(
+                                lab.shortName, lab.done < lab.total ? "\(lab.done) of \(lab.total)" : "\(lab.total)",
+                                lab.changed?.formatted(.dateTime.day().month(.abbreviated)) ?? "")
+                        }
                     }
                 }
             }

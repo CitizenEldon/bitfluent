@@ -25,6 +25,7 @@ nonisolated struct AX: @unchecked Sendable, Equatable {
     }
 
     var role: String { string(kAXRoleAttribute) ?? "" }
+    var isSelected: Bool { (raw(kAXSelectedAttribute) as? Bool) == true || (raw(kAXValueAttribute) as? Int) == 1 }
     var value: String? { string(kAXValueAttribute) }
     var children: [AX] { (raw(kAXChildrenAttribute) as? [AXUIElement] ?? []).map(AX.init) }
     var pid: pid_t {
@@ -176,33 +177,60 @@ nonisolated enum Access {
     }
 
     /// Is the chat app in its coding-agent mode? (ChatGPT's Work or Codex mode, Claude's Code tab.)
+    /// Words on Claude Code's permission-mode menu, which sits next to its message box.
+    private static let claudeCodeWords = ["permissions", "accept edits", "auto-accept", "plan mode", "bypass", "ask before"]
+
+    /// Is the chat app in its coding-agent mode? (ChatGPT's Codex mode, Claude's Code tab.)
     static func appMode(window: AX?, composer: AX?, bundleID: String) -> String {
         if bundleID == "com.openai.codex", let composer,
             [composer.string(kAXTitleAttribute), composer.string(kAXDescriptionAttribute)].contains(where: { $0?.contains("Work with ChatGPT") == true })
         {
             return "codex"
         }
-        guard let window else { return "" }
-        var count = 0
-        var mode = ""
-        let deadline = Date().addingTimeInterval(0.3)
-        func visit(_ el: AX, _ depth: Int) {
-            guard mode.isEmpty, count <= 600, depth <= 40, Date() < deadline else { return }
-            count += 1
-            if el.role == "AXPopUpButton" {
-                let title = (el.string(kAXTitleAttribute) ?? el.string(kAXDescriptionAttribute) ?? "").lowercased()
-                if bundleID == "com.openai.codex", title.contains("current mode: codex") { mode = "codex" }
-                if bundleID == "com.anthropic.claudefordesktop",
-                    ["permissions", "accept edits", "plan mode"].contains(where: title.contains)
-                {
-                    mode = "code"
-                }
-                return
+        var seen: [String] = []
+        func modeOf(_ el: AX) -> String? {
+            let role = el.role
+            let title = (el.string(kAXTitleAttribute) ?? el.string(kAXDescriptionAttribute) ?? "").lowercased()
+            if bundleID == "com.openai.codex", role == "AXPopUpButton", title.contains("current mode: codex") { return "codex" }
+            guard bundleID == "com.anthropic.claudefordesktop" else { return nil }
+            if ["AXPopUpButton", "AXMenuButton", "AXButton"].contains(role) {
+                if !title.isEmpty, seen.count < 12 { seen.append(String(title.prefix(30))) }
+                if claudeCodeWords.contains(where: title.contains) { return "code" }
             }
+            if ["AXRadioButton", "AXTab"].contains(role), title == "code", el.isSelected { return "code" }
+            return nil
+        }
+        // Near the message box first: its controls are where the mode shows, and a long
+        // conversation above it would use up a search from the top of the window.
+        var node = composer
+        for _ in 0..<6 {
+            guard let current = node else { break }
+            if let mode = search(current, limit: 400, modeOf) {
+                Log.app.info("app mode \(mode, privacy: .public) (near the message box)")
+                return mode
+            }
+            node = current.element(kAXParentAttribute)
+        }
+        guard let window else { return "" }
+        let mode = search(window, limit: 3000, modeOf) ?? ""
+        if bundleID == "com.anthropic.claudefordesktop" {
+            Log.app.info("claude mode \(mode.isEmpty ? "chat" : mode, privacy: .public); buttons near the box: \(seen.joined(separator: " | "), privacy: .public)")
+        }
+        return mode
+    }
+
+    private static func search(_ root: AX, limit: Int, _ match: (AX) -> String?) -> String? {
+        var count = 0
+        let deadline = Date().addingTimeInterval(0.5)
+        var found: String?
+        func visit(_ el: AX, _ depth: Int) {
+            guard found == nil, count < limit, depth <= 40, Date() < deadline else { return }
+            count += 1
+            if let mode = match(el) { found = mode; return }
             for child in el.children { visit(child, depth + 1) }
         }
-        visit(window, 0)
-        return mode
+        visit(root, 0)
+        return found
     }
 
     /// The first text field whose value looks like an address (Firefox has no scriptable URL).
