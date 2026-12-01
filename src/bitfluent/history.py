@@ -35,6 +35,8 @@ def load_all() -> list[dict]:
                 raw = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if raw.get("cancelled"):
+                continue  # stopped by the user: kept in the file, left out of History and Stats
             surface = raw.get("surface") or {}
             out.append({
                 "id": entry_id(raw), "time": raw.get("time"), "ok": raw.get("ok", False),
@@ -53,6 +55,38 @@ def page(limit: int = 50, before: str = "") -> list[dict]:
         ids = [e["id"] for e in entries]
         entries = entries[ids.index(before) + 1:] if before in ids else []
     return entries[:limit]
+
+
+_cancelled: set[str] = set()
+
+
+def cancel(request_id: str) -> None:
+    """The app stopped this rewrite. Its row is kept (the call was paid for) but flagged, and History
+    and Stats leave it out. A row written later, when the provider answers, is flagged as it's written."""
+    if not request_id:
+        return
+    _cancelled.add(request_id)
+    h = paths.HISTORY
+    if not h.exists():
+        return
+    lines = h.read_text().splitlines()
+    changed = False
+    for n, line in enumerate(lines):
+        if request_id in line:
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if raw.get("request_id") == request_id and not raw.get("cancelled"):
+                raw["cancelled"] = True
+                lines[n] = json.dumps(raw, ensure_ascii=False)
+                changed = True
+    if changed:
+        h.write_text("\n".join(lines) + "\n")
+
+
+def is_cancelled(request_id: str) -> bool:
+    return bool(request_id) and request_id in _cancelled
 
 
 def prune(keep_days: int) -> None:

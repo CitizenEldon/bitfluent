@@ -64,7 +64,7 @@ nonisolated enum SurfaceDetector {
         }.value
     }
 
-    private static func applescript(_ source: String) async -> String? {
+    static func applescript(_ source: String) async -> String? {
         await run("/usr/bin/osascript", ["-e", source])
     }
 

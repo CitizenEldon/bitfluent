@@ -474,6 +474,12 @@ final class Engine {
         var context: String
         var lab = ""
         var modelKey: String?
+        var requestId: String?
+    }
+
+    func cancelRewrite(requestID: String) async {
+        struct Body: Codable { var requestId: String }
+        let _: Ok? = try? await post("/v1/history/cancel", Body(requestId: requestID))
     }
 
     func target(_ request: RewriteRequest) async throws -> TargetReply {

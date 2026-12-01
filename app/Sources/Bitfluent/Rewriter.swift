@@ -28,6 +28,8 @@ struct Capture {
     /// The text box's whole text and the part being rewritten, when the box can be written through Accessibility.
     var box: (value: String, range: NSRange)?
     var isTerminal = false
+    /// A terminal agent's input line as read from the screen; it's replaced by keystrokes.
+    var terminalInput: String?
 }
 
 /// The first-run "Try it" page: a text box inside Bitfluent with a target the user picked.
@@ -112,10 +114,14 @@ final class Rewriter {
     private var current: Task<Void, Never>?
 
     /// Stops the rewrite in progress: the request is dropped and the text stays as it is.
+    private var requestID = ""
+
     private func cancelRewrite() {
         guard busy else { return }
         if pendingChoice != nil { return choose(nil) }  // Esc while asking: just stop asking
         current?.cancel()
+        let id = requestID
+        Task { await engine.cancelRewrite(requestID: id) }  // its history row is flagged, left out of History and Stats
         Log.app.info("rewrite cancelled")
         show(.init(icon: .restored, text: "Stopped. Your text is unchanged."), at: capsulePlace ?? Place(), for: 1.5)
     }
@@ -142,6 +148,13 @@ final class Rewriter {
         var capture = Capture(
             app: app, appName: AppCatalog.displayName(bundleID: bundleID, fallback: app.localizedName ?? "the app"),
             element: element, window: Access.focusedWindow(of: app), isTerminal: SurfaceDetector.terminals[bundleID] != nil)
+        if capture.isTerminal, let screen = await TerminalInput.screen(of: app), let input = TerminalInput.input(in: screen),
+            !input.isBlank
+        {
+            capture.text = input
+            capture.terminalInput = input
+            return capture
+        }
         let selected = element?.string(kAXSelectedTextAttribute) ?? ""
         var value = element?.value
         if value == element?.string(kAXPlaceholderValueAttribute) { value = nil }
@@ -235,6 +248,8 @@ final class Rewriter {
             mode \(surface.appMode.isEmpty ? "none" : surface.appMode, privacy: .public)
             """)
         var request = Engine.RewriteRequest(text: capture.text, surface: surface, modelLabel: label, context: context.text)
+        requestID = UUID().uuidString
+        request.requestId = requestID
 
         let reply: TargetReply
         if Task.isCancelled { return }
@@ -323,6 +338,19 @@ final class Rewriter {
         } else if moved {
             last = finished
             return couldNotReplace(finished, at: spot)
+        } else if capture.isTerminal, let input = capture.terminalInput {
+            last = finished
+            if let screen = await TerminalInput.screen(of: capture.app), TerminalInput.input(in: screen)?.settled != input.settled {
+                let copy = CapsuleContent.Action(title: "Copy Rewrite") {
+                    Clipboard.copy(rewrite)
+                    self.capsule.hide()
+                }
+                return show(.init(icon: .warning, text: "You edited the text while it was being rewritten, so it wasn't replaced", actions: [copy]), at: spot, for: 10)
+            }
+            await TerminalInput.replace(length: input.count, with: rewrite)
+            let shown = await TerminalInput.shows(rewrite, in: capture.app)
+            AppCatalog.shared.record(surface: request.surface, appName: capture.appName, readsPicker: readPicker, outcome: shown == false ? .failed : .pasted)
+            if shown == false { return couldNotReplace(finished, at: spot) }
         } else if capture.isTerminal {
             last = finished
             guard !capture.text.contains("\n") else {
@@ -485,6 +513,14 @@ final class Rewriter {
             let rewritten = NSRange(location: box.range.location, length: (finished.rewrite as NSString).length)
             let original = (box.value as NSString).substring(with: box.range)
             if await Replace.write(original, over: rewritten, of: written, in: element, app: capture.app) != .failed { return true }
+        }
+        if capture.isTerminal, capture.terminalInput != nil,
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == capture.app.processIdentifier
+        {
+            let screen = await TerminalInput.screen(of: capture.app)
+            let current = screen.flatMap(TerminalInput.input(in:)) ?? finished.rewrite
+            await TerminalInput.replace(length: max(current.count, finished.rewrite.count), with: finished.original)
+            return true
         }
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
         if capture.isTerminal || SurfaceDetector.terminals[front] != nil {

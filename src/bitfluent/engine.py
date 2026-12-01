@@ -191,7 +191,7 @@ class Engine:
     def rewrite(self, text: str, surface: Surface | None = None, model_label: str = "",
                 context: str = "", lab: str = "", rewriter: dict | None = None,
                 core_template: str | None = None, log_history: bool = True,
-                cache_ttl: str = "", model_key: str = "") -> dict[str, Any]:
+                cache_ttl: str = "", model_key: str = "", request_id: str = "") -> dict[str, Any]:
         started = time.monotonic()
         target = self.target_for(surface, model_label, lab)
         if model_key:
@@ -231,7 +231,7 @@ class Engine:
             result["error"] = f"{type(exc).__name__}: {exc}"
         result["latency_ms"] = int((time.monotonic() - started) * 1000)
         if log_history:
-            self._log(result, surface, model_label, bool(context))
+            self._log(result, surface, model_label, bool(context), request_id)
         log.info("rewrite ok=%s target=%s/%s rewriter=%s latency=%sms cost=%s err=%s",
                  result["ok"], target.lab, target.model, rw["model"], result["latency_ms"],
                  result.get("cost_usd"), result.get("error"))
@@ -240,9 +240,12 @@ class Engine:
         return result
 
     # --- history -----------------------------------------------------------
-    def _log(self, result: dict, surface: Surface | None, model_label: str, had_context: bool) -> None:
+    def _log(self, result: dict, surface: Surface | None, model_label: str, had_context: bool,
+             request_id: str = "") -> None:
         entry = {
             "id": result["id"],
+            "request_id": request_id or None,
+            "cancelled": history.is_cancelled(request_id) or None,
             "time": datetime.now(UTC).isoformat(timespec="seconds"),
             "ok": result["ok"],
             "original": result["original"],

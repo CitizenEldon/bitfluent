@@ -159,6 +159,7 @@ class Handler(BaseHTTPRequestHandler):
                 context=body.get("context", ""), lab=body.get("lab", ""),
                 rewriter=body.get("rewriter"), core_template=body.get("core_template"),
                 log_history=body.get("log_history", True), cache_ttl=ttl, model_key=body.get("model_key", ""),
+                request_id=str(body.get("request_id") or ""),
             )
             return self._send(200, result)
         if path == "/v1/target":
@@ -176,6 +177,9 @@ class Handler(BaseHTTPRequestHandler):
                 "known": target.source in ("label", "configured", "chosen"), "candidates": candidates,
                 "typical_latency_ms": history.typical_latency_ms(rw["model"]),
             })
+        if path == "/v1/history/cancel":
+            history.cancel(str(body.get("request_id") or ""))
+            return self._send(200, {"ok": True})
         if path == "/v1/history/clear":
             history.clear()
             return self._send(200, {"ok": True})

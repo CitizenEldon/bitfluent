@@ -58,6 +58,9 @@ final class CapsulePanel {
     func show(_ content: CapsuleContent, anchor: CGRect?, window: CGRect? = nil, hideAfter seconds: Double? = nil) {
         hideTask?.cancel()
         model.content = content
+        // A transparent window lets clicks through to the app below. Take them while there's a
+        // button to press (Undo, Retry, the X, model choices); let them through otherwise.
+        panel.ignoresMouseEvents = content.actions.isEmpty && content.choices.isEmpty && content.onCancel == nil
         guard let host = panel.contentView else { return }
         host.layoutSubtreeIfNeeded()
         let size = host.fittingSize
