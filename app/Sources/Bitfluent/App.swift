@@ -55,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NotificationCenter.default.addObserver(forName: .shortcutsChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.registerShortcuts() }
         }
+        NotificationCenter.default.addObserver(forName: .hotkeysRegistered, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateAlertDot() }
+        }
+        updateAlertDot()
 
         // Electron apps build their Accessibility tree only when asked: ask as they launch or come forward.
         for app in NSWorkspace.shared.runningApplications { Access.enableElectron(app) }
@@ -154,6 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// What needs the user, if anything: one line and the action that deals with it.
     private var attention: (message: String, action: String?, run: () -> Void)? {
+        if let taken = Hotkeys.shared.failed.first {
+            return ("\(taken.display) is taken by another app", "Choose Another Shortcut…", { [weak self] in self?.show(.shortcuts) })
+        }
         if let failure = engine.failure, engine.port == nil { return (failure, nil, {}) }
         if let rejectedProvider {
             return ("\(Providers.name(rejectedProvider)) rejected the API key", "Open API Keys…", { [weak self] in self?.show(.keys) })

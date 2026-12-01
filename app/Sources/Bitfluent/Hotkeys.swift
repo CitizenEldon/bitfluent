@@ -114,19 +114,31 @@ final class Hotkeys {
             }, 1, &spec, nil, nil)
     }
 
+    /// Shortcuts of the "actions" group that macOS refused to register (another app holds them).
+    private(set) var failed: [Shortcut] = []
+
     /// Registers `shortcuts` as one named group, replacing the group's earlier keys.
     func set(_ group: String, _ shortcuts: [(Shortcut, () -> Void)]) {
         for ref in refs[group] ?? [] { UnregisterEventHotKey(ref) }
+        var failures: [Shortcut] = []
         refs[group] = shortcuts.compactMap { shortcut, handler in
             let id = nextID
             nextID += 1
             var ref: EventHotKeyRef?
             let hotKeyID = EventHotKeyID(signature: OSType(0x4246_4C54), id: id)  // "BFLT"
-            guard RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref) == noErr,
-                let ref
-            else { return nil }
+            let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
+            guard status == noErr, let ref else {
+                Log.app.error("couldn't register \(shortcut.display, privacy: .public) for \(group, privacy: .public): \(status)")
+                failures.append(shortcut)
+                return nil
+            }
             handlers[id] = handler
             return ref
+        }
+        if group == "actions" {
+            failed = failures
+            if failures.isEmpty, !shortcuts.isEmpty { Log.app.info("shortcuts registered") }
+            NotificationCenter.default.post(name: .hotkeysRegistered, object: nil)
         }
     }
 
@@ -139,6 +151,7 @@ struct ShortcutRecorder: View {
     var onChange: () -> Void
     @State private var recording = false
     @State private var monitor: Any?
+    @State private var resign: Any?
     @State private var shown: Shortcut
 
     init(action: HotkeyAction, onChange: @escaping () -> Void) {
@@ -162,6 +175,10 @@ struct ShortcutRecorder: View {
         if recording { return stop() }
         recording = true
         Hotkeys.shared.clear("actions")  // so an existing shortcut can be typed again
+        // Leaving Bitfluent mid-recording must not leave the shortcuts unregistered.
+        resign = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { stop() }
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == UInt16(kVK_Escape) {
                 stop()
@@ -181,10 +198,19 @@ struct ShortcutRecorder: View {
         recording = false
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        if let resign { NotificationCenter.default.removeObserver(resign) }
+        resign = nil
         onChange()
     }
 }
 
 extension Notification.Name {
     static let shortcutsChanged = Notification.Name("shortcutsChanged")
+    static let hotkeysRegistered = Notification.Name("hotkeysRegistered")
+}
+
+import os
+
+enum Log {
+    static let app = Logger(subsystem: "io.github.citizeneldon.Bitfluent", category: "app")
 }
