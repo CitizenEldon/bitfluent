@@ -25,7 +25,7 @@ A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten
 
 Requires macOS 27 on Apple silicon.
 
-**Keychain prompt after updates.** Because Bitfluent is signed without an Apple Developer ID, macOS asks once after each update whether Bitfluent may use its saved keys. Choose **Always Allow**. A Developer ID would remove this prompt and the Gatekeeper step above.
+**Keychain prompt.** The first time, macOS asks whether "bitfluent-keys" (Bitfluent's key helper) may use the saved keys. Choose **Always Allow**; the helper stays the same between versions, so updates don't ask again. Bitfluent is signed without an Apple Developer ID; one would also remove the Gatekeeper step above.
 
 ## What it sends where
 
