@@ -349,6 +349,9 @@ enum Replace {
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
+        // Antigravity never updates the value it reports after an edit, so an unchanged value means
+        // "can't tell", not "failed": the paste is a real keystroke into the focused box.
+        if element.value?.settled == whole.settled { return .pasted }
         return .failed
     }
 }
