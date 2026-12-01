@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" class="tone-interp">
+<head>
+<meta charset="utf-8">
+<title>App · First run · round 2</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<nav class="topbar">
+  <a class="brand" href="index.html"><span data-nm></span> · round 2</a>
+  <a href="index.html">Overview</a><a href="feedback.html">Capsule and menu</a><a href="window.html">Window</a><a href="first-run.html" aria-current="page">First run</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-set="theme:light">Light</button><button data-set="theme:dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>First run</h1>
+  <p class="lede">Five pages. The first says what the app is with one example. The last has you rewrite a longer one yourself and is where the shortcuts are introduced.</p>
+  <p class="built" style="margin-top:14px">Built with a fixed-size <code>Window</code> (<code>.windowResizability(.contentSize)</code>), one step per page. Permission state from <code>AXIsProcessTrusted()</code> and <code>CGPreflightScreenCaptureAccess()</code>, polled while the page is open. The last page runs a real rewrite in a <code>TextEditor</code>, with the same capsule panel as everywhere else.</p>
+
+  <div class="grid2" style="margin-top:26px; row-gap:44px">
+    <figure><figcaption>1. Welcome</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="appicon s48" style="margin-bottom:14px"><svg class="mk" stroke-width="1.9"></svg></div>
+        <div class="h5">Welcome to <span data-nm></span></div>
+        <p>Say or type a prompt the rough way. <span data-nm></span> rewrites it the way the model's own prompting guide recommends, in the text box you typed it in.</p>
+        <div class="ex"><div>um can you check the signup form on the pricing page, not the homepage one, I think people are dropping off at the phone number field. don't change anything yet, just tell me what you find</div><i class="sf sf-arrow-right s3" style="font-size:11px"></i><div>Check the signup form on the pricing page, not the one on the homepage. I think people are dropping off at the phone number field.
+
+Don't change anything yet. Just tell me what you find.</div></div>
+        <p style="margin-top:14px">Your meaning, facts and hedges stay. Nothing is sent until you press Return.</p>
+        <div class="foot"><span data-dots="1/5"></span><span class="btn lg pri">Continue</span></div>
+      </div></figure>
+
+    <figure><figcaption>2. Permissions</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="big"><i class="sf sf-hand-raised-fill"></i></div>
+        <div class="h5">Let <span data-nm></span> read and replace your prompt</div>
+        <div class="group" style="margin-top:10px">
+          <div class="r" style="align-items:flex-start;padding:10px 12px"><div class="grow"><div class="md">Accessibility</div><div class="t11 s2" style="margin-top:2px;max-width:350px">Reads the text you selected, the model picker's label and the last few messages in the front window. Pastes the rewrite.</div></div><span class="grn md" style="white-space:nowrap"><i class="sf sf-checkmark-circle-fill"></i> Allowed</span></div>
+          <div class="r" style="align-items:flex-start;padding:10px 12px"><div class="grow"><div class="md">Screen Recording <span class="s2" style="font-weight:400">· optional</span></div><div class="t11 s2" style="margin-top:2px;max-width:350px">For apps that expose no text. The front window is read from a screenshot, on this Mac. macOS shows a purple dot in the menu bar while it does.</div></div><span class="btn">Open Settings…</span></div>
+        </div>
+        <div class="foot"><span data-dots="2/5"></span><span class="btn lg">Back</span><span class="btn lg pri">Continue</span></div>
+      </div></figure>
+
+    <figure><figcaption>3. API key</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="big"><i class="sf sf-key-fill"></i></div>
+        <div class="h5">Add an API key</div>
+        <p>Rewrites run on your own key. Start with Google's, because the default rewriter is Gemini 4 Neon. A rewrite costs a few cents.</p>
+        <div class="group">
+          <div class="r">Provider<span class="grow"></span><span class="ppl" style="color:var(--label)">Google</span></div>
+          <div class="r">Key<span class="grow"></span><span class="tf focus" style="width:290px;letter-spacing:.12em">••••••••••••••••••••••••••</span></div>
+          <div class="r"><span class="grn"><i class="sf sf-checkmark-circle-fill"></i> The key works</span><span class="grow"></span><span class="s2 t12"><i class="sf sf-lock-fill" style="font-size:11px"></i> Saved in your Keychain</span></div>
+        </div>
+        <p style="margin-top:12px">Use a Google project with billing on. On the free tier, Google may use your prompts to improve its products.</p>
+        <div style="display:flex;gap:18px"><span class="link">Get a Key from Google <i class="sf sf-arrow-up-right" style="font-size:10px"></i></span><span class="link">Read It from 1Password Instead…</span></div>
+        <div class="foot"><span data-dots="3/5"></span><span class="btn lg">Back</span><span class="btn lg pri">Continue</span></div>
+      </div></figure>
+
+    <figure><figcaption>3. API key, read from 1Password</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="big"><i class="sf sf-key-fill"></i></div>
+        <div class="h5">Read the key from 1Password</div>
+        <p><span data-nm></span> asks the 1Password app for the key each time it starts, and never stores it.</p>
+        <div class="group">
+          <div class="r" style="align-items:flex-start;padding:10px 12px"><div class="grow"><div>In 1Password, turn on Integrate with 1Password SDKs</div><div class="t11 s2" style="margin-top:2px">Settings › Developer</div></div><span class="grn md" style="white-space:nowrap"><i class="sf sf-checkmark-circle-fill"></i> On</span></div>
+          <div class="r" style="align-items:flex-start;padding:10px 12px"><div class="grow"><div>Paste the key's secret reference</div><div class="t11 s2" style="margin-top:2px">In 1Password, click the field's menu and choose Copy Secret Reference</div><div class="tf mono t12" style="margin-top:8px">op://Private/Gemini API/credential</div></div></div>
+          <div class="r"><span class="grn"><i class="sf sf-checkmark-circle-fill"></i> 1Password approved, and the key works</span></div>
+        </div>
+        <div style="margin-top:12px"><span class="link">Use the Keychain Instead…</span></div>
+        <div class="foot"><span data-dots="3/5"></span><span class="btn lg">Back</span><span class="btn lg pri">Continue</span></div>
+      </div></figure>
+
+    <figure><figcaption>4. Guidance library</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="big"><i class="sf sf-books-vertical"></i></div>
+        <div class="h5">Install the guidance library</div>
+        <p>Each provider publishes a guide to prompting its models. The library keeps those pages word for word and updates them when a provider changes one.</p>
+        <div class="row-x" style="margin-bottom:7px"><span class="md">Downloading</span><span class="grow"></span><span class="s2">127 of 167 pages</span></div>
+        <div class="prog"><i style="width:76%"></i></div>
+        <div class="srcs" style="margin-top:14px">
+          <div><span class="grow">Google</span><span class="n">26 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow">Qwen</span><span class="prog"><i style="width:46%"></i></span><span class="n">6 of 13</span></div>
+          <div><span class="grow">Anthropic</span><span class="n">23 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow s2">Z.ai</span><span class="prog"><i style="width:0"></i></span><span class="n">0 of 10</span></div>
+          <div><span class="grow">OpenAI</span><span class="n">22 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow s2">Moonshot</span><span class="prog"><i style="width:0"></i></span><span class="n">0 of 8</span></div>
+          <div><span class="grow">Meta</span><span class="n">18 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow s2">MiniMax</span><span class="prog"><i style="width:0"></i></span><span class="n">0 of 7</span></div>
+          <div><span class="grow">Black Forest Labs</span><span class="n">17 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow s2">DeepSeek</span><span class="prog"><i style="width:0"></i></span><span class="n">0 of 4</span></div>
+          <div><span class="grow">xAI</span><span class="n">15 pages</span><i class="sf sf-checkmark-semibold grn"></i></div>
+          <div><span class="grow s2">ElevenLabs</span><span class="prog"><i style="width:0"></i></span><span class="n">0 of 4</span></div>
+        </div>
+        <div class="foot"><span data-dots="4/5"></span><span class="btn lg">Back</span><span class="btn lg pri off">Continue</span></div>
+      </div></figure>
+
+    <figure><figcaption>5. Try it, before</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="h5" style="margin-top:-10px">Try it</div>
+        <p style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Press <span class="kbd">⌃⌥⌘R</span> to rewrite this for <span class="pop" style="color:var(--label)">Claude Opus 5.5</span></p>
+        <div class="tbox" style="margin-top:38px;border-radius:12px;padding:12px 14px"><span style="background:var(--sel-text);box-decoration-break:clone;-webkit-box-decoration-break:clone">okay so I need help planning a team offsite, um, it's for like twelve people, probably two days in March, and we don't have a huge budget so maybe around four thousand dollars total. oh and two people are vegetarian. actually make it eleven people, Sam can't come. I want a few options for where to go that are within a couple of hours of Chicago, and don't book anything, just give me options with rough costs</span></div>
+        <div class="foot"><span data-dots="5/5"></span><span class="btn lg">Back</span><span class="btn lg pri off">Done</span></div>
+      </div></figure>
+
+    <figure><figcaption>5. Try it, after</figcaption>
+      <div class="win mac ob"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="h5" style="margin-top:-10px">Try it</div>
+        <p style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Press <span class="kbd">⌃⌥⌘R</span> to rewrite this for <span class="pop" style="color:var(--label)">Claude Opus 5.5</span></p>
+        <div class="tbox" style="margin-top:38px;border-radius:12px;padding:12px 14px;white-space:pre-wrap">Help me plan a team offsite. Give me a few options for where to go, with rough costs. Don't book anything.
+
+- 11 people (Sam can't come), two of them vegetarian
+- Probably two days in March
+- Within a couple of hours of Chicago
+- Budget: maybe around $4,000 in total. We don't have a huge budget.<div style="position:absolute;left:0;right:0;bottom:100%;display:flex;justify-content:center;padding-bottom:8px;white-space:nowrap"><div class="cap glass demo"><i class="sf sf-checkmark-semibold grn"></i>Rewritten for Claude Opus 5.5<i class="v"></i><span class="act">Undo</span></div></div></div>
+        <div class="row-x s2 t12" style="margin-top:16px;gap:6px;flex-wrap:wrap"><span class="kbd">⌃⌥⌘R</span>Rewrite<span style="width:10px"></span><span class="kbd">⌃⌥⌘Z</span>Put the original back<span style="width:10px"></span><span class="kbd">⌃⌥⌘V</span>Paste the last rewrite</div>
+        <div class="foot"><span data-dots="5/5"></span><span class="btn lg">Back</span><span class="btn lg pri">Done</span></div>
+      </div></figure>
+  </div>
+</main>
+</body>
+</html>

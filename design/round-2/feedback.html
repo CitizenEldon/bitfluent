@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" class="tone-interp">
+<head>
+<meta charset="utf-8">
+<title>App · Capsule and menu · round 2</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<nav class="topbar">
+  <a class="brand" href="index.html"><span data-nm></span> · round 2</a>
+  <a href="index.html">Overview</a><a href="feedback.html" aria-current="page">Capsule and menu</a><a href="window.html">Window</a><a href="first-run.html">First run</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-set="theme:light">Light</button><button data-set="theme:dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>Capsule and menu</h1>
+  <p class="lede">The capsule sits on the top edge of the text box you're typing in. It names the target, the model the prompt is written for, and counts the seconds against how long a rewrite usually takes. Undo and Retry are plain text.</p>
+
+  <div data-desktop data-compose="draft-selected" data-glyph-state="busy" style="margin-top:28px">
+    <div data-slot="composer" class="cap glass"><svg class="mk"></svg>Rewriting for Claude Opus 5.5<span class="tm">3s · usually 6s</span></div>
+  </div>
+  <p class="built" style="margin-top:14px">Built with <code>NSPanel</code> (<code>.nonactivatingPanel</code>, level <code>.screenSaver</code>, <code>.canJoinAllSpaces</code>, <code>.fullScreenAuxiliary</code>) hosting a SwiftUI capsule on a tinted <code>NSVisualEffectView</code>. Positioned from the focused element's <code>kAXFrame</code>; without one, it sits at the bottom centre of the front window. "Usually 6s" is the median of your last 20 rewrites with the same rewriter.</p>
+
+  <h2>The four states</h2>
+  <div class="grid2" style="margin-top:14px">
+    <figure><figcaption>Rewriting</figcaption>
+      <div data-desktop data-compose="draft-selected" data-glyph-state="busy" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap glass"><svg class="mk"></svg>Rewriting for Claude Opus 5.5<span class="tm">3s · usually 6s</span></div>
+      </div></figure>
+    <figure><figcaption>Done</figcaption>
+      <div data-desktop data-compose="rewrite" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap glass"><i class="sf sf-checkmark-semibold grn"></i>Rewritten for Claude Opus 5.5<i class="v"></i><span class="act">Undo</span></div>
+      </div></figure>
+    <figure><figcaption>The model can't be read: ask before rewriting</figcaption>
+      <div data-desktop data-app="gpt" data-compose="draft-selected" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap glass"><i class="sf sf-questionmark-circle-fill org"></i>Which model is this for?<span class="btn pri" style="margin-left:4px"><span class="n">1</span>GPT-6.2 Sol</span><span class="btn g"><span class="n">2</span>GPT-6 Pro</span><span class="btn g"><span class="n">3</span>Other<i class="sf sf-chevron-down-semibold" style="font-size:8px"></i></span></div>
+      </div></figure>
+    <figure><figcaption>Error</figcaption>
+      <div data-desktop data-compose="draft-selected" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap glass"><i class="sf sf-exclamationmark-triangle-fill red"></i>No answer after 90s. Your text is unchanged.<i class="v"></i><span class="act">Retry</span></div>
+      </div></figure>
+  </div>
+  <p class="built" style="margin-top:14px">This is rare: the app reads the picker first, then a terminal agent's configured model, then the app's usual model. When it does ask, nothing is spent until you answer. Return or the rewrite shortcut accepts the first model, which is the one you chose last time in this app or the app's usual one. A number key picks another, and Esc cancels. The keys are caught by an event tap only while the capsule is asking. The buttons are standard <code>Button</code> views in a non-activating panel, so a click doesn't take focus from the text box.</p>
+
+  <h2>With details on</h2>
+  <p class="body">One switch in Settings, off by default, adds the rewriter, time, cost and word count. The same figures are always in History.</p>
+  <div class="grid2" style="margin-top:14px">
+    <figure><figcaption>Rewriting</figcaption>
+      <div data-desktop data-compose="draft-selected" data-glyph-state="busy" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap two glass"><div class="l1"><svg class="mk"></svg>Rewriting for Claude Opus 5.5<span class="tm">3s · usually 6s</span></div><div class="l2">Rewriter: Gemini 4 Neon, low effort</div></div>
+      </div></figure>
+    <figure><figcaption>Done</figcaption>
+      <div data-desktop data-compose="rewrite" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap two glass"><div class="l1"><i class="sf sf-checkmark-semibold grn"></i>Rewritten for Claude Opus 5.5<i class="v"></i><span class="act">Undo</span></div><div class="l2">Gemini 4 Neon · 6.2s · $0.04 · 61 → 51 words</div></div>
+      </div></figure>
+  </div>
+
+  <h2>With asking turned off</h2>
+  <p class="body">The app rewrites for the app's usual model straight away and says so. Change rewrites again for another model.</p>
+  <div class="grid2" style="margin-top:14px">
+    <figure><figcaption>Done, model guessed</figcaption>
+      <div data-desktop data-app="gpt" data-compose="rewrite" data-crop="412,340,608,336">
+        <div data-slot="composer" class="cap glass"><i class="sf sf-questionmark-circle-fill org"></i>Couldn't read the model. Targeted GPT-6.2 Sol.<i class="v"></i><span class="act">Change</span><i class="v"></i><span class="act">Undo</span></div>
+      </div></figure>
+  </div>
+
+  <h2>Other messages</h2>
+  <div class="wallrow mac" style="margin-top:14px">
+    <div class="cap glass"><i class="sf sf-arrow-uturn-backward-semibold s2"></i>Original restored</div>
+    <div class="cap glass"><i class="sf sf-exclamationmark-triangle-fill org"></i>Select some text first</div>
+    <div class="cap glass"><i class="sf sf-exclamationmark-triangle-fill red"></i>No Google API key<i class="v"></i><span class="act">Open Settings</span></div>
+    <div class="cap glass"><i class="sf sf-exclamationmark-triangle-fill red"></i>Google's API returned an error (503). Your text is unchanged.<i class="v"></i><span class="act">Retry</span></div>
+    <div class="cap glass"><i class="sf sf-checkmark-semibold grn"></i>The text box changed, so nothing was replaced<i class="v"></i><span class="act">Copy Rewrite</span></div>
+    <div class="cap glass"><i class="sf sf-doc-on-clipboard s2"></i>Copied for Claude Code. Clear the line, then paste.</div>
+    <div class="cap glass"><i class="sf sf-checkmark-semibold grn"></i>Rewritten with the general guide<i class="v"></i><span class="act">Undo</span></div>
+  </div>
+
+  <h2>Menu-bar menu</h2>
+  <p class="built">Built with <code>MenuBarExtra</code> in <code>.menu</code> style. The glyph is a template image. Its rough stroke pulses while a rewrite runs. It gets a dot when something needs you, and the menu then starts with one line saying what.</p>
+  <div class="grid2" style="margin-top:14px">
+    <figure><figcaption>Normally</figcaption>
+      <div data-desktop data-compose="rewrite" data-status-class="open" data-crop="592,0,608,190">
+        <div data-slot="status" class="menu glass mac" style="width:212px;position:absolute;top:3px;left:-32px">
+          <div class="mi">History</div>
+          <div class="mi">Settings…<span class="k">⌘,</span></div>
+          <div class="ms"></div>
+          <div class="mi"><span>Quit <span data-nm></span></span><span class="k">⌘Q</span></div>
+        </div>
+      </div></figure>
+    <figure><figcaption>When something needs you</figcaption>
+      <div data-desktop data-compose="rewrite" data-status-class="open" data-glyph-state="alert" data-crop="592,0,608,190">
+        <div data-slot="status" class="menu glass mac" style="width:232px;position:absolute;top:3px;left:-32px">
+          <div class="mi dis"><i class="sf sf-exclamationmark-triangle-fill org"></i>Google rejected the API key</div>
+          <div class="mi">Open API Keys…</div>
+          <div class="ms"></div>
+          <div class="mi">History</div>
+          <div class="mi">Settings…<span class="k">⌘,</span></div>
+          <div class="ms"></div>
+          <div class="mi"><span>Quit <span data-nm></span></span><span class="k">⌘Q</span></div>
+        </div>
+      </div></figure>
+  </div>
+
+  <h3>Glyph states</h3>
+  <div class="bare" style="margin-top:12px;gap:14px;flex-direction:column">
+    <div class="strip l mac" style="width:300px"><span class="glyph"><svg class="mk"></svg></span><span class="glyph" data-state="busy"><svg class="mk"></svg></span><span class="glyph" data-state="alert"><svg class="mk"></svg></span><span class="grow"></span><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div>
+    <div class="strip d mac" style="width:300px"><span class="glyph"><svg class="mk"></svg></span><span class="glyph" data-state="busy"><svg class="mk"></svg></span><span class="glyph" data-state="alert"><svg class="mk"></svg></span><span class="grow"></span><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div>
+  </div>
+</main>
+</body>
+</html>

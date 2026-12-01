@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" class="tone-interp">
+<head>
+<meta charset="utf-8">
+<title>App · Overview · round 2</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<nav class="topbar">
+  <a class="brand" href="index.html"><span data-nm></span> · round 2</a>
+  <a href="index.html" aria-current="page">Overview</a><a href="feedback.html">Capsule and menu</a><a href="window.html">Window</a><a href="first-run.html">First run</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-set="theme:light">Light</button><button data-set="theme:dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>Round 2</h1>
+  <p class="lede">One design, built on Caret: the capsule on the text box, a three-item menu, and one window with History, Stats and Settings in the left column. The pages show the working name, Bitfluent, until you pick. Choose any name and mark below and every page uses them.</p>
+
+  <h2>Name and mark</h2>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px;align-items:flex-start">
+    <div class="pick"><button data-set="name:Phrasewright">Phrasewright</button><button data-set="name:ModelFluent">ModelFluent</button><button data-set="name:Vernacular">Vernacular</button><button data-set="name:Wellspoken">Wellspoken</button><button data-set="name:Parlance">Parlance</button><button data-set="name:Bitfluent">Bitfluent</button></div>
+    <div class="pick"><button data-set="mark:approx"><svg class="mk" data-mark="approx"></svg>Same meaning</button><button data-set="mark:settle"><svg class="mk" data-mark="settle"></svg>Settle</button><button data-set="mark:capsule"><svg class="mk" data-mark="capsule"></svg>Capsule</button></div>
+  </div>
+
+  <div style="margin-top:14px">
+    <div class="logo-row">
+      <div><p class="k">Same meaning</p></div>
+      <div class="appicon"><svg class="mk" data-mark="approx" stroke-width="1.9"></svg></div>
+      <div class="appicon s64"><svg class="mk" data-mark="approx" stroke-width="1.9"></svg></div>
+      <div class="appicon s32"><svg class="mk" data-mark="approx" stroke-width="2"></svg></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div class="strip l mac"><svg class="mk" data-mark="approx"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div><div class="strip d mac"><svg class="mk" data-mark="approx"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div></div>
+      <div><div class="wm"><svg class="mk" data-mark="approx" stroke-width="1.8"></svg><span data-nm></span></div><p style="margin-top:8px">A rough line over a straight one: the same meaning in a tidier form. Two strokes, so it stays clean at menu-bar size. Recommended.</p></div>
+    </div>
+    <div class="logo-row">
+      <div><p class="k">Settle</p></div>
+      <div class="appicon"><svg class="mk" data-mark="settle" stroke-width="1.7"></svg></div>
+      <div class="appicon s64"><svg class="mk" data-mark="settle" stroke-width="1.7"></svg></div>
+      <div class="appicon s32"><svg class="mk" data-mark="settle" stroke-width="1.8"></svg></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div class="strip l mac"><svg class="mk" data-mark="settle"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div><div class="strip d mac"><svg class="mk" data-mark="settle"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div></div>
+      <div><div class="wm"><svg class="mk" data-mark="settle" stroke-width="1.6"></svg><span data-nm></span></div><p style="margin-top:8px">Rambling speech settling into a clear line. It tells the story best, but its small waves blur at menu-bar size.</p></div>
+    </div>
+    <div class="logo-row">
+      <div><p class="k">Capsule</p></div>
+      <div class="appicon"><svg class="mk" data-mark="capsule" stroke-width="1.7"></svg></div>
+      <div class="appicon s64"><svg class="mk" data-mark="capsule" stroke-width="1.7"></svg></div>
+      <div class="appicon s32"><svg class="mk" data-mark="capsule" stroke-width="1.8"></svg></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div class="strip l mac"><svg class="mk" data-mark="capsule"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div><div class="strip d mac"><svg class="mk" data-mark="capsule"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div></div>
+      <div><div class="wm"><svg class="mk" data-mark="capsule" stroke-width="1.6"></svg><span data-nm></span></div><p style="margin-top:8px">The capsule itself, with a text cursor in it. It matches what you see when you press the shortcut, but it can be mistaken for a switch.</p></div>
+    </div>
+  </div>
+
+  <table class="ptable" style="margin-top:28px">
+    <tr><th>Name</th><th>Why</th><th>Conflicts found on 30 Nov</th></tr>
+    <tr><td>Phrasewright</td><td>A wright is a maker, and the app makes the phrasing. It echoes Promptwright from your earlier favourites. Recommended.</td><td>No product, app or GitHub repository with this name. The .com and .app domains are registered by someone else; .io looks free.</td></tr>
+    <tr><td>ModelFluent</td><td>Says what the app is: fluent in each model's style.</td><td>No product, app or GitHub repository with this name. The .com, .app and .io domains look free.</td></tr>
+    <tr><td>Vernacular</td><td>Each prompt in the model's own everyday style.</td><td>A Mac utility called Vernacular checks app compatibility with macOS 27, and several GitHub projects use the name. The .com is taken; .app and .io are for sale.</td></tr>
+    <tr><td>Wellspoken</td><td>Names the result.</td><td>Wellspoken, an AI speech coach for iPhone and Mac, which also holds the GitHub name. All three domains are taken.</td></tr>
+    <tr><td>Parlance</td><td>A group's way of speaking, as in "in Claude's parlance".</td><td>Parlance Corporation sells phone AI, and three apps and several GitHub projects use the name. The .com and .app are taken; .io is for sale.</td></tr>
+    <tr><td>Bitfluent</td><td>The working name.</td><td>No product with this name in the earlier check. “Bit” reads as crypto on the App Store.</td></tr>
+  </table>
+  <p class="body" style="margin-top:12px">No trademark search has been done for any of these.</p>
+
+  <h2>What changed</h2>
+  <table class="ptable">
+    <tr><th>Area</th><th>Now</th><th>Where</th></tr>
+    <tr><td>Terms</td><td>The target is the model the prompt is written for. The rewriter is the model that rewrites it. A guessed model reads "Targeted GPT-6.2 Sol".</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>Capsule</td><td>Undo and Retry are plain text. The count runs against the usual time. One Settings switch adds the rewriter, time, cost and word count.</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>Unreadable model</td><td>The capsule asks which model before rewriting, answered from the keyboard. A General setting turns asking off.</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>Menu</td><td>History, Settings and Quit. A fourth line appears only when something needs you.</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>History</td><td>Original and rewrite side by side, each with its time and models. A second view is a sortable table with totals for today and the last 30 days.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>Stats</td><td>A new page: rewrites, cost, average cost and time, cost per day, and a breakdown by target.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>Settings</td><td>Left-column navigation in turquoise. Targets became Rewriter: one default model and effort, plus exceptions you add. The switches are gone.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>Apps</td><td>Each version ships with the apps the project has tested, and your own results are added beside them.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>First run</td><td>The welcome page explains the app with one example. Shortcuts moved to the last page, which has a stronger example. The library page shows a bar per provider. The key can be read from 1Password.</td><td><a class="link" href="first-run.html">First run</a></td></tr>
+  </table>
+</main>
+</body>
+</html>

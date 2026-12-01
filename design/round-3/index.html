@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" class="tone-interp">
+<head>
+<meta charset="utf-8">
+<title>App · Overview · round 3</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<nav class="topbar">
+  <a class="brand" href="index.html"><span data-nm></span> · round 3</a>
+  <a href="index.html" aria-current="page">Overview</a><a href="feedback.html">Capsule and menu</a><a href="window.html">Window</a><a href="first-run.html">First run</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-set="theme:light">Light</button><button data-set="theme:dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>Round 3</h1>
+  <p class="lede">The name is Bitfluent and the mark is Settle: rambling speech settling into a clear line. This round reworks History, the capsule, the model picker and API Keys.</p>
+
+  <h2>Name and mark</h2>
+  <div class="logo-row" style="grid-template-columns:128px 64px 32px 150px 1fr;margin-top:6px">
+    <div class="appicon"><svg class="mk" data-mark="settle" stroke-width="1.7"></svg></div>
+    <div class="appicon s64"><svg class="mk" data-mark="settle" stroke-width="1.7"></svg></div>
+    <div class="appicon s32"><svg class="mk" data-mark="settle" stroke-width="1.9"></svg></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><div class="strip l mac"><svg class="mk" data-mark="settle"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div><div class="strip d mac"><svg class="mk" data-mark="settle"></svg><i class="sf sf-wifi"></i><i class="sf sf-battery-75percent"></i></div></div>
+    <div class="wm"><svg class="mk" data-mark="settle" stroke-width="1.7"></svg>Bitfluent</div>
+  </div>
+
+  <h2>What changed</h2>
+  <table class="ptable">
+    <tr><th>Area</th><th>Now</th><th>Where</th></tr>
+    <tr><td>Capsule</td><td>The basic capsule says "Rewriting prompt" and "Prompt rewritten" with no model. The detailed one adds the target, rewriter, time, cost and words.</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>Moving away</td><td>If you move to another text box during a rewrite, the prompt is still replaced where you left it. If you edit the prompt itself, nothing is replaced.</td><td><a class="link" href="feedback.html">Capsule and menu</a></td></tr>
+    <tr><td>History</td><td>The basic view is one line per rewrite, opened one at a time. The table keeps the Rewrite column, and its totals moved to a status bar at the bottom.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>General</td><td>Clear History is a button beneath the History group.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>Rewriter</td><td>The model pop-up lists starred suggestions first and every other model one level down. Effort shows only the chosen model's levels.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>API Keys</td><td>Google, OpenAI and Anthropic, plus Add Another Provider for any OpenAI-compatible service. Keys are kept in the Keychain.</td><td><a class="link" href="window.html">Window</a></td></tr>
+    <tr><td>First run</td><td>The 1Password page and link are gone.</td><td><a class="link" href="first-run.html">First run</a></td></tr>
+  </table>
+</main>
+</body>
+</html>

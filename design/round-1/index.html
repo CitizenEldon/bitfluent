@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bitfluent · round 1 comparison</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+  .three { display: grid; grid-template-columns: repeat(3, 396px); gap: 26px; margin-top: 28px; }
+  .three a { color: inherit; text-decoration: none; display: block; }
+  .three a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+  .three .nm { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -.015em; }
+  .three .nm .ico { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3), 0 2px 5px rgba(0,0,0,.18); }
+  .three .nm .ico svg { width: 22px; height: 22px; }
+  .three p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--page-ink2); text-wrap: pretty; }
+  .ico.c { background: linear-gradient(160deg, #57b0ff, #0a7aff 48%, #0450c8); }
+  .ico.i { background: linear-gradient(160deg, #5fd6dc, #0e94a4 50%, #075b6c); }
+  .ico.l { background: linear-gradient(160deg, #3b4148, #23272c 55%, #14171a); color: #4ade80 !important; }
+  .dir { display: grid; grid-template-columns: 608px 1fr; gap: 40px; align-items: start; margin-top: 18px; }
+  .dir p { text-wrap: pretty; } .dir .k { margin-top: 16px; }
+  .dir .go { display: inline-block; margin-top: 18px; font-weight: 500; color: var(--accent-ink); text-decoration: none; }
+  .dir .go:hover { text-decoration: underline; }
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; line-height: 1.4; }
+  table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 11px 16px 11px 0; border-top: .5px solid var(--page-rule); }
+  table.cmp thead th { border-top: 0; font-size: 15px; font-weight: 650; padding-bottom: 8px; }
+  table.cmp tbody th { font-weight: 500; color: var(--page-ink2); width: 190px; }
+  table.cmp td { width: 350px; }
+  .rec { max-width: 72ch; } .rec p, .rec li { text-wrap: pretty; } .rec ul { padding-left: 20px; margin: 0 0 12px; } .rec li { margin-bottom: 6px; }
+</style>
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <mask id="bfm"><rect width="18" height="18" fill="#fff"/><path fill="#000" d="M9.4 6.4h5.9a3.3 3.3 0 0 1 3.3 3.3v8.3H9.4a3.3 3.3 0 0 1-3.3-3.3V9.7a3.3 3.3 0 0 1 3.3-3.3z"/></mask>
+  <symbol id="bfc" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 3v12M4.1 2.8h3.8M4.1 15.2h3.8"/><circle cx="10.7" cy="10.7" r="3.6"/></g></symbol>
+  <symbol id="bfi" viewBox="0 0 18 18"><g mask="url(#bfm)"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M4.2 2.2h7.1a2.2 2.2 0 0 1 2.2 2.2v4a2.2 2.2 0 0 1-2.2 2.2H6.3l-2.9 2.1v-2.5A2.2 2.2 0 0 1 2 8.4v-4a2.2 2.2 0 0 1 2.2-2.2z"/></g><path fill="currentColor" d="M9.4 7.8h5.9a1.9 1.9 0 0 1 1.9 1.9v3.2a1.9 1.9 0 0 1-1.9 1.9h-.3v1.9l-2.3-1.9H9.4a1.9 1.9 0 0 1-1.9-1.9V9.7a1.9 1.9 0 0 1 1.9-1.9z"/></symbol>
+  <symbol id="bfl" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.4 2.8v12.4"/><path d="M8 5.2h7M8 9h4.4M8 12.8h6"/></g></symbol>
+</defs></svg>
+<template id="g-caret"><svg viewBox="0 0 18 18"><use href="#bfc"/></svg></template>
+<template id="g-interp"><svg viewBox="0 0 18 18"><use href="#bfi"/></svg></template>
+<template id="g-ledger"><svg viewBox="0 0 18 18"><use href="#bfl"/></svg></template>
+
+<nav class="topbar">
+  <a class="brand" href="index.html">Bitfluent · round 1</a>
+  <a href="index.html" aria-current="page">Comparison</a><a href="caret.html">Caret</a><a href="interpreter.html">Interpreter</a><a href="ledger.html">Ledger</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>Three directions for Bitfluent</h1>
+  <p class="lede">All three are a menu-bar app for macOS 27 with one window for History and Settings. They differ in where the feedback appears when you press ⌃⌥⌘R, how much of the rewrite the app shows outside the text box, and how much it tells you about each rewrite. Each picture below shows the moment a rewrite finishes.</p>
+
+  <div class="three">
+    <a href="caret.html"><div data-desktop data-scale="0.33" data-glyph="g-caret" data-compose="rewrite" class="tone-caret">
+        <div data-slot="composer" class="cap glass"><i class="sf sf-checkmark-semibold grn"></i>Rewritten for Claude Opus 5.5<i class="v"></i><span class="s2">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+      </div>
+      <div class="nm"><span class="ico c"><svg><use href="#bfc"/></svg></span>Caret</div>
+      <p>A capsule on the text box. Everything else is stock macOS.</p></a>
+    <a href="interpreter.html"><div data-desktop data-scale="0.33" data-glyph="g-interp" data-compose="rewrite" class="tone-interp">
+        <div data-slot="screen" class="ip glass">
+          <div class="hd"><i class="sf sf-checkmark-circle-fill grn"></i><span class="ttl grow">Rewritten for Claude Opus 5.5</span><span class="s2">6.2s</span></div>
+          <div class="orig"><div class="t11 sb s2">Your original</div><p>ok so the third email is too long I think, can you rewrite it shorter but keep the part about the free trial ending, and um make the subject line less salesy I think. don't touch the first two emails those are fine. oh and it should still sound like the other emails because Priya wrote those and people liked them</p></div>
+          <div class="acts"><span class="btn pri">Undo <span class="kbd">⌃⌥⌘Z</span></span><span class="btn g">Copy Original</span><span class="grow"></span><span class="btn g">Show in History</span></div>
+        </div>
+      </div>
+      <div class="nm"><span class="ico i"><svg><use href="#bfi"/></svg></span>Interpreter</div>
+      <p>A panel under the menu bar that keeps your original beside the rewrite.</p></a>
+    <a href="ledger.html"><div data-desktop data-scale="0.33" data-glyph="g-ledger" data-compose="rewrite" data-status-text="6.2s" data-status-class="open" class="tone-ledger">
+        <div data-slot="status" class="ro glass">
+          <div class="hd"><i class="sf sf-checkmark-semibold grn"></i><span class="grow">Rewritten</span><span class="s2" style="font-weight:400">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+          <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Time</dt><dd>6.2s</dd><dt>Cost</dt><dd>$0.04</dd><dt>Words</dt><dd>61 → 51</dd></dl>
+        </div>
+      </div>
+      <div class="nm"><span class="ico l"><svg><use href="#bfl"/></svg></span>Ledger</div>
+      <p>A timer in the menu bar and a readout of time and cost under it.</p></a>
+  </div>
+
+  <h2>Caret</h2>
+  <div class="dir tone-caret">
+    <div data-desktop data-glyph="g-caret" data-compose="rewrite" data-crop="412,372,608,304">
+      <div data-slot="composer" class="cap glass"><i class="sf sf-checkmark-semibold grn"></i>Rewritten for Claude Opus 5.5<i class="v"></i><span class="s2">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+    </div>
+    <div>
+      <p>Bitfluent stays at the insertion point. Its only feedback is a small capsule on the top edge of the text box you're typing in. Everything else is stock macOS: a plain menu, a sidebar window and grouped forms. The text box already shows the rewrite, so the app doesn't show it a second time.</p>
+      <p class="k">Main strength</p><p>The quietest of the three and the least custom code. Every screen except the capsule is a standard control.</p>
+      <p class="k">Main cost</p><p>It explains the least. A wrong model guess or an error gets one line, and History is a plain list with no totals.</p>
+      <a class="go" href="caret.html">See every Caret screen</a>
+    </div>
+  </div>
+
+  <h2>Interpreter</h2>
+  <div class="dir tone-interp">
+    <div data-desktop data-glyph="g-interp" data-compose="rewrite" data-crop="296,0,608,304">
+      <div data-slot="screen" class="ip glass">
+        <div class="hd"><i class="sf sf-checkmark-circle-fill grn"></i><span class="ttl grow">Rewritten for Claude Opus 5.5</span><span class="s2">6.2s</span></div>
+        <div class="orig"><div class="t11 sb s2">Your original</div><p>ok so the third email is too long I think, can you rewrite it shorter but keep the part about the free trial ending, and um make the subject line less salesy I think. don't touch the first two emails those are fine. oh and it should still sound like the other emails because Priya wrote those and people liked them</p></div>
+        <div class="acts"><span class="btn pri">Undo <span class="kbd">⌃⌥⌘Z</span></span><span class="btn g">Copy Original</span><span class="grow"></span><span class="btn g">Show in History</span></div>
+      </div>
+    </div>
+    <div>
+      <p>Bitfluent acts as an interpreter between you and the model, and shows its work. A panel under the menu bar names the model and the guide it's following. When the rewrite lands in the text box, the panel keeps your original beside it. A wrong model guess is corrected with one click.</p>
+      <p class="k">Main strength</p><p>It explains itself: which guide was used, what you originally said, and how to correct a wrong guess. That suits people meeting the app for the first time.</p>
+      <p class="k">Main cost</p><p>The most presence and the most custom interface. A panel appears on every rewrite, and the menu-bar popover goes against Apple's advice to show a menu there.</p>
+      <a class="go" href="interpreter.html">See every Interpreter screen</a>
+    </div>
+  </div>
+
+  <h2>Ledger</h2>
+  <div class="dir tone-ledger">
+    <div data-desktop data-glyph="g-ledger" data-compose="rewrite" data-status-text="6.2s" data-status-class="open" data-crop="592,0,608,304">
+      <div data-slot="status" class="ro glass">
+        <div class="hd"><i class="sf sf-checkmark-semibold grn"></i><span class="grow">Rewritten</span><span class="s2" style="font-weight:400">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+        <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Time</dt><dd>6.2s</dd><dt>Cost</dt><dd>$0.04</dd><dt>Words</dt><dd>61 → 51</dd></dl>
+      </div>
+    </div>
+    <div>
+      <p>Ledger reports the numbers. The menu-bar item counts the seconds, and a readout under it gives the target, the rewriter, the time and the cost. History is a sortable table with an inspector, and Settings is one page of tables. Nothing appears near the text you're writing.</p>
+      <p class="k">Main strength</p><p>Everything is measured and in view: cost, time, rewriter, and where the app has been tested. That suits someone tuning rewriter models.</p>
+      <p class="k">Main cost</p><p>The feedback is far from where you're looking. If macOS hides the menu-bar item, there's no feedback at all.</p>
+      <a class="go" href="ledger.html">See every Ledger screen</a>
+    </div>
+  </div>
+
+  <h2>Side by side</h2>
+  <table class="cmp">
+    <thead><tr><th></th><th>Caret</th><th>Interpreter</th><th>Ledger</th></tr></thead>
+    <tbody>
+      <tr><th>While rewriting</th><td>Capsule on the text box with the model and seconds</td><td>Panel under the menu bar naming the model and the guide; Esc cancels</td><td>Seconds counting in the menu-bar item; readout with target, rewriter and a progress bar</td></tr>
+      <tr><th>When done</th><td>Capsule shows the model and the undo shortcut, then fades</td><td>Panel shows your original with Undo, Copy Original and Show in History</td><td>Readout shows time, cost and word count with the undo shortcut</td></tr>
+      <tr><th>Wrong model guess</th><td>Change menu in the capsule</td><td>One button per likely model in the panel</td><td>Pop-up button in the readout</td></tr>
+      <tr><th>Error</th><td>One line and the retry shortcut</td><td>The cause, Try Again, and a choice of another rewriter</td><td>What was tried and for how long, with the retry shortcut</td></tr>
+      <tr><th>Menu-bar item</th><td>Standard menu</td><td>Popover with the last rewrite and a target picker</td><td>Menu with today's count and cost and the recent rewrites</td></tr>
+      <tr><th>History</th><td>List by day; rewrite above original</td><td>Original and rewrite side by side</td><td>Sortable table with app, target, rewriter, time and cost; inspector with token usage</td></tr>
+      <tr><th>Settings</th><td>Sidebar panes with grouped forms</td><td>Toolbar tabs; a lab list with a detail pane</td><td>One scrolling page of tables</td></tr>
+      <tr><th>First run</th><td>Five short pages</td><td>Five pages beside a step list, with a worked example</td><td>One checklist window, any order</td></tr>
+      <tr><th>Custom interface to build</th><td>The capsule</td><td>Panel, popover, history rows, step list</td><td>Readout and hosted menu rows; the tables are stock</td></tr>
+      <tr><th>Against Apple's guidance</th><td>Nothing</td><td>A popover where Apple asks for a menu</td><td>Depends on the menu-bar item staying visible</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Recommendation</h2>
+  <div class="rec">
+    <p class="lede">Build on Caret, and take one part from each of the others.</p>
+    <ul>
+      <li>From Interpreter, the model buttons for a wrong guess. They would open from Caret's Change button.</li>
+      <li>From Ledger, the time and cost of each rewrite. Caret's History already prints them for the selected rewrite; add today's count and cost to the menu.</li>
+    </ul>
+    <p><strong>Main reason.</strong> The product's own rule is that the text box is the preview. Caret is the only direction whose feedback sits where you're already looking, so the result and the undo shortcut are seen without moving your eyes. It is also all standard controls apart from one capsule, so it takes on the macOS 27 look and the system's accessibility settings without custom work.</p>
+    <p><strong>Main disadvantage.</strong> The capsule's position depends on the app reporting the text box's frame through Accessibility. Today's pill is placed the same way. Where an app reports no frame, the capsule falls back to the bottom centre of the front window, which is less exact.</p>
+  </div>
+</main>
+</body>
+</html>

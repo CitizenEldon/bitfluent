@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en" class="tone-ledger">
+<head>
+<meta charset="utf-8">
+<title>Ledger · Bitfluent round 1</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="assets/sf.css">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+  /* Ledger: the green of a column of figures */
+
+
+  .scope { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px; border-top: .5px solid var(--sep); border-bottom: .5px solid var(--sep); font-size: 12px; }
+  .scope span.f { padding: 2px 9px; border-radius: 6px; color: var(--label2); } .scope span.f.on { background: var(--fill2); color: var(--label); font-weight: 500; }
+  .insp { width: 300px; flex: none; border-left: .5px solid var(--sep); padding: 12px 16px; background: var(--win); overflow: hidden; }
+  .insp .h6 { margin: 14px 0 4px; font-size: 11px; font-weight: 600; color: var(--label2); display: flex; }
+  .insp .tx { font-size: 12px; line-height: 17px; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 12px; line-height: 16px; margin: 0; } .kv dt { color: var(--label2); } .kv dd { margin: 0; text-align: right; }
+  .page { flex: 1; overflow: hidden; padding: 6px 90px 0; background: var(--win); }
+  .page .h6 { margin: 20px 2px 8px; font-size: 15px; line-height: 20px; font-weight: 650; letter-spacing: -.016em; display: flex; align-items: center; }
+  .card { background: var(--content); border-radius: 10px; box-shadow: inset 0 0 0 .5px var(--sep); overflow: hidden; }
+  .card .tbl td, .card .tbl th { height: 28px; }
+
+  .setup { width: 608px; height: 590px; flex-direction: column; background: var(--win); }
+  .setup .top { padding: 50px 28px 16px; display: flex; gap: 14px; align-items: center; }
+  .setup .st { display: flex; gap: 12px; padding: 12px 14px; align-items: flex-start; position: relative; }
+  .setup .st + .st::before { content: ""; position: absolute; left: 46px; right: 14px; top: 0; border-top: .5px solid var(--sep); }
+  .setup .n { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--fill2); color: var(--label2); margin-top: 1px; }
+  .setup .n.ok { background: var(--accent); color: #fff; } .setup .n.ok .sf { font-size: 9px; } .setup .n.cur { box-shadow: 0 0 0 1.5px var(--accent-ink); color: var(--accent-ink); background: none; }
+  .setup .st.dim { opacity: .5; }
+
+  .appicon { width: 128px; height: 128px; border-radius: 29px; position: relative; overflow: hidden; background: linear-gradient(160deg, #3b4148 0%, #23272c 55%, #14171a 100%); box-shadow: 0 10px 24px rgba(0,0,0,.26), inset 0 0 0 .5px rgba(255,255,255,.22); display: grid; place-items: center; color: #4ade80; flex: none; }
+  .appicon::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 70% at 30% -10%, rgba(255,255,255,.26), transparent 60%); }
+  .appicon svg { width: 84px; height: 84px; position: relative; filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); }
+  .strip { height: 24px; border-radius: 6px; display: flex; align-items: center; gap: 14px; padding: 0 12px; }
+  .strip.l { background: #dfe6ee; color: rgba(0,0,0,.86); } .strip.d { background: #1a2130; color: rgba(255,255,255,.92); }
+  .strip svg { width: 18px; height: 18px; }
+</style>
+<script src="assets/kit.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="bfl" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.4 2.8v12.4"/><path d="M8 5.2h7M8 9h4.4M8 12.8h6"/></g></symbol></defs></svg>
+<template id="bf-glyph"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.4 2.8v12.4"/><path d="M8 5.2h7M8 9h4.4M8 12.8h6"/></svg></template>
+
+<nav class="topbar">
+  <a class="brand" href="index.html">Bitfluent · round 1</a>
+  <a href="index.html">Comparison</a><a href="caret.html">Caret</a><a href="interpreter.html">Interpreter</a><a href="ledger.html" aria-current="page">Ledger</a>
+  <span class="grow"></span>
+  <span class="theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></span>
+</nav>
+
+<main>
+  <h1>Ledger</h1>
+  <p class="lede">Ledger reports the numbers. The menu-bar item counts the seconds, and a readout under it gives the target, the rewriter, the time and the cost. History is a sortable table with an inspector, and Settings is one page of tables. Nothing appears near the text you're writing.</p>
+  <div class="pair">
+    <div><p class="k">Main strength</p><p>Everything is measured and in view: what each rewrite cost, how long it took, which rewriter did it and where the app has been tested. That suits someone tuning rewriter models.</p></div>
+    <div><p class="k">Main cost</p><p>The feedback is far from where you're looking, in the top corner while you type at the bottom. If macOS hides the menu-bar item, there's no feedback at all. The tables ask more of a casual user.</p></div>
+  </div>
+
+  <h2>Rewriting feedback</h2>
+  <p class="built">Built with a variable-length <code>NSStatusItem</code> whose button shows the glyph and a short title, plus an <code>NSPanel</code> (<code>.nonactivatingPanel</code>, level <code>.screenSaver</code>, <code>.fullScreenAuxiliary</code>) placed under the item from <code>statusItem.button.window.frame</code>. SwiftUI <code>Grid</code> on <code>NSVisualEffectView</code> <code>.hudWindow</code>, tinted so it stays legible when the panel isn't key and at either end of macOS 27's glass setting. The bar is a determinate <code>ProgressView</code> timed against the median of recent rewrites.</p>
+
+  <div data-desktop data-compose="draft-selected" data-glyph-state="busy" data-status-text="0:04" data-status-class="open">
+    <div data-slot="status" class="ro glass">
+      <div class="hd"><span class="grow">Rewriting</span><span class="s2" style="font-weight:400">usually 6s</span></div>
+      <div class="prog"><i style="width:64%"></i></div>
+      <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Rewriter</dt><dd>Gemini 4 Neon · low</dd></dl>
+    </div>
+  </div>
+
+  <h3>The four states</h3>
+  <div class="grid2" style="margin-top:12px">
+    <figure><figcaption>Rewriting</figcaption>
+      <div data-desktop data-compose="draft-selected" data-glyph-state="busy" data-status-text="0:04" data-status-class="open" data-crop="592,0,608,236">
+        <div data-slot="status" class="ro glass">
+          <div class="hd"><span class="grow">Rewriting</span><span class="s2" style="font-weight:400">usually 6s</span></div>
+          <div class="prog"><i style="width:64%"></i></div>
+          <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Rewriter</dt><dd>Gemini 4 Neon · low</dd></dl>
+        </div>
+      </div></figure>
+    <figure><figcaption>Done, undo available</figcaption>
+      <div data-desktop data-compose="rewrite" data-status-text="6.2s" data-status-class="open" data-crop="592,0,608,236">
+        <div data-slot="status" class="ro glass">
+          <div class="hd"><i class="sf sf-checkmark-semibold grn"></i><span class="grow">Rewritten</span><span class="s2" style="font-weight:400">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+          <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Time</dt><dd>6.2s</dd><dt>Cost</dt><dd>$0.04</dd><dt>Words</dt><dd>61 → 51</dd></dl>
+        </div>
+      </div></figure>
+    <figure><figcaption>Model guessed</figcaption>
+      <div data-desktop data-app="gpt" data-compose="rewrite" data-status-text="5.8s" data-status-class="open" data-crop="592,0,608,236">
+        <div data-slot="status" class="ro glass">
+          <div class="hd"><i class="sf sf-questionmark-circle-fill org"></i><span class="grow">Model not read</span><span class="s2" style="font-weight:400">Undo</span><span class="kbd">⌃⌥⌘Z</span></div>
+          <dl><dt>Target</dt><dd><span class="pop" style="height:20px;margin:-2px 0 -2px -5px;font-size:12px">GPT-6.2 Sol</span></dd><dt></dt><dd class="s2">ChatGPT's default</dd><dt>Time</dt><dd>5.8s</dd><dt>Cost</dt><dd>$0.03</dd></dl>
+        </div>
+      </div></figure>
+    <figure><figcaption>Error</figcaption>
+      <div data-desktop data-compose="draft-selected" data-status-text="!" data-status-class="open" data-crop="592,0,608,236">
+        <div data-slot="status" class="ro glass">
+          <div class="hd"><i class="sf sf-exclamationmark-triangle-fill red"></i><span class="grow">Timed out</span><span class="s2" style="font-weight:400">Retry</span><span class="kbd">⌃⌥⌘R</span></div>
+          <dl><dt>Target</dt><dd>Claude Opus 5.5</dd><dt>Rewriter</dt><dd>Gemini 4 Neon · low</dd><dt>Waited</dt><dd>90s</dd><dt>Your text</dt><dd>Unchanged</dd></dl>
+        </div>
+      </div></figure>
+  </div>
+
+  <h2>Menu-bar menu</h2>
+  <p class="built">Built with an <code>NSMenu</code> on the status item. The status row, the two-column rows and the recent rewrites are SwiftUI views hosted in menu items (<code>NSHostingMenu</code>); the commands are ordinary items, so keyboard navigation and Return work as in any menu.</p>
+  <div data-desktop data-compose="rewrite" data-status-class="open" data-crop="640,0,560,490">
+    <div data-slot="screen" class="menu glass mac" style="width:348px;position:absolute;right:6px;top:27px">
+      <div class="mi dis" style="height:28px"><span class="dot"></span><span style="color:var(--label)" class="sb grow">Ready</span><span>14 today · $0.58</span></div>
+      <div class="ms"></div>
+      <div class="mi dis"><span style="width:60px">Target</span><span style="color:var(--label)">Claude Opus 5.5</span><span class="k" style="letter-spacing:0">from picker</span></div>
+      <div class="mi"><span style="width:60px" class="s2">Rewriter</span>Gemini 4 Neon · low<i class="sf sf-chevron-right-semibold s2" style="font-size:9px;margin-left:auto"></i></div>
+      <div class="ms"></div>
+      <div class="mi">Rewrite Selection<span class="k">⌃⌥⌘R</span></div>
+      <div class="mi">Restore Original<span class="k">⌃⌥⌘Z</span></div>
+      <div class="mi">Paste Last Rewrite<span class="k">⌃⌥⌘V</span></div>
+      <div class="ms"></div>
+      <div class="mh">Recent</div>
+      <div class="mi hi"><span style="width:34px" class="s2">9:39</span><span style="width:84px">Opus 5.5</span><span class="trunc grow">Rewrite the third email so it's shorter</span></div>
+      <div class="mi"><span style="width:34px" class="s2">9:12</span><span style="width:84px">GPT-6.2 Sol</span><span class="trunc grow">Compare three ways to cache the guide</span></div>
+      <div class="mi"><span style="width:34px" class="s2">8:47</span><span style="width:84px">Sonnet 5.5</span><span class="trunc grow">Review this Swift function for retain</span></div>
+      <div class="mi"><span style="width:34px" class="s2">8:20</span><span style="width:84px">Opus 5.5</span><span class="trunc grow">Summarise this changelog for the release</span></div>
+      <div class="ms"></div>
+      <div class="mi">History</div>
+      <div class="mi">Settings…<span class="k">⌘,</span></div>
+      <div class="ms"></div>
+      <div class="mi">Quit Bitfluent<span class="k">⌘Q</span></div>
+    </div>
+  </div>
+
+  <h2>History and settings window</h2>
+  <p class="built">Built with one <code>Window</code> scene and a <code>Picker(.segmented)</code> in the toolbar's principal position. History is a sortable SwiftUI <code>Table</code> with <code>.inspector</code> on the trailing side and <code>.searchable</code>. Settings is a single scrolling page: <code>Table</code> for targets and tested apps, grouped <code>Form</code> sections for the rest. The app switches to <code>.regular</code> activation while the window is open.</p>
+
+  <h3>History</h3>
+  <div class="pad"><div class="win mac" style="width:1160px;height:660px;flex-direction:column;background:var(--content)">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tb" style="padding-left:92px"><span class="grow"></span><span class="tbg"><span class="on">History</span><span>Settings</span></span><span class="grow" style="display:flex;justify-content:flex-end"><span class="search"><i class="sf sf-magnifyingglass"></i>Search</span></span></div>
+    <div class="scope"><span class="f on">All</span><span class="f">Claude</span><span class="f">ChatGPT</span><span class="f">Gemini</span><span class="f">Terminals</span><span class="f">Web chats</span><span class="grow"></span><span class="s2">Today</span><span>14 · $0.58</span><span class="s2" style="margin-left:14px">30 days</span><span>312 · $12.10</span></div>
+    <div style="flex:1;display:flex;min-height:0">
+      <div class="grow" style="overflow:hidden">
+        <table class="tbl">
+          <tr><th style="width:112px">When <i class="sf sf-chevron-down" style="font-size:8px"></i></th><th style="width:126px">App</th><th style="width:116px">Target</th><th style="width:92px">Rewriter</th><th style="width:78px" class="num">Words</th><th style="width:62px" class="num">Time</th><th style="width:70px" class="num">Cost</th><th>Rewrite</th></tr>
+          <tr class="on"><td>Today 9:39</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">61 → 51</td><td class="num">6.2s</td><td class="num">$0.04</td><td>Rewrite the third email so it's shorter. I think it's too long.</td></tr>
+          <tr><td>Today 9:12</td><td>ChatGPT</td><td>GPT-6.2 Sol</td><td>Terra · low</td><td class="num">46 → 37</td><td class="num">4.9s</td><td class="num">$0.03</td><td>Compare three ways to cache the guide pages: in memory, on disk</td></tr>
+          <tr><td>Today 8:47</td><td>Claude Code</td><td>Sonnet 5.5</td><td>Neon · low</td><td class="num">22 → 20</td><td class="num">5.1s</td><td class="num">$0.04</td><td>Review this Swift function for retain cycles. Focus on the closures.</td></tr>
+          <tr><td>Today 8:20</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">71 → 64</td><td class="num">6.8s</td><td class="num">$0.04</td><td>Summarise this changelog for the release notes. Group the fixes</td></tr>
+          <tr><td>Today 8:02</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num s3">–</td><td class="num red">90.0s</td><td class="num s3">–</td><td class="red">Timed out. Text unchanged.</td></tr>
+          <tr><td>Today 7:55</td><td>claude.ai</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">31 → 27</td><td class="num">9.4s</td><td class="num">$0.13</td><td>Tell me which months had the highest refunds, and why if you can</td></tr>
+          <tr><td>Yesterday 17:52</td><td>Antigravity</td><td>Neon</td><td>Neon · low</td><td class="num">39 → 37</td><td class="num">5.6s</td><td class="num">$0.03</td><td>Find out why the test runner hangs on CI but passes locally.</td></tr>
+          <tr><td>Yesterday 16:05</td><td>Codex</td><td>GPT-6.2 Sol</td><td>Terra · low</td><td class="num">64 → 55</td><td class="num">5.2s</td><td class="num">$0.03</td><td>Plan the move from cron to launchd for the nightly export.</td></tr>
+          <tr><td>Yesterday 14:40</td><td>chatgpt.com</td><td>GPT-6.2 Sol <i class="sf sf-questionmark-circle org" style="font-size:11px"></i></td><td>Terra · low</td><td class="num">28 → 26</td><td class="num">4.4s</td><td class="num">$0.02</td><td>Explain what this regex matches, one group at a time.</td></tr>
+          <tr><td>Yesterday 11:31</td><td>gemini.google.com</td><td>Hydrogen</td><td>Neon · low</td><td class="num">48 → 44</td><td class="num">5.9s</td><td class="num">$0.03</td><td>Draft a reply to the landlord about the boiler repair.</td></tr>
+          <tr><td>Yesterday 10:02</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">83 → 70</td><td class="num">7.1s</td><td class="num">$0.05</td><td>Turn these meeting notes into three decisions and their owners.</td></tr>
+          <tr><td>27 Nov 15:44</td><td>Codex</td><td>GPT-6.2 Sol</td><td>Terra · low</td><td class="num">35 → 33</td><td class="num">4.7s</td><td class="num">$0.03</td><td>Write a migration that adds a nullable region column to orders.</td></tr>
+          <tr><td>27 Nov 14:10</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">52 → 47</td><td class="num">6.0s</td><td class="num">$0.04</td><td>List what's missing from this test plan. Don't rewrite it.</td></tr>
+          <tr><td>27 Nov 11:26</td><td>Claude Code</td><td>Sonnet 5.5</td><td>Neon · low</td><td class="num">44 → 41</td><td class="num">5.3s</td><td class="num">$0.04</td><td>Add a --json flag to the status command. Keep the text output</td></tr>
+          <tr><td>27 Nov 9:58</td><td>grok.com</td><td>xAI guide</td><td>Neon · low</td><td class="num">26 → 25</td><td class="num">5.0s</td><td class="num">$0.02</td><td>Give me five names for a menu-bar app that rewrites prompts.</td></tr>
+          <tr><td>26 Nov 18:20</td><td>ChatGPT</td><td>GPT-6.2 Sol</td><td>Terra · low</td><td class="num">57 → 49</td><td class="num">5.5s</td><td class="num">$0.03</td><td>Check this cover letter for claims the CV doesn't support.</td></tr>
+          <tr><td>26 Nov 16:03</td><td>Claude</td><td>Opus 5.5</td><td>Neon · low</td><td class="num">40 → 38</td><td class="num">5.8s</td><td class="num">$0.04</td><td>Shorten this README intro to four sentences.</td></tr>
+          <tr><td>26 Nov 13:37</td><td>Antigravity</td><td>Neon</td><td>Neon · low</td><td class="num">33 → 31</td><td class="num">5.4s</td><td class="num">$0.03</td><td>Find where the retry count is set and tell me the default.</td></tr>
+        </table>
+      </div>
+      <div class="insp">
+        <div class="sb">Claude Opus 5.5</div>
+        <div class="s2 t12">Claude · Today 9:39</div>
+        <div class="h6">Rewrite<span class="grow"></span><span class="link" style="font-weight:400">Copy</span></div>
+        <div class="tx">Rewrite the third email so it's shorter. I think it's too long.
+
+- Keep the part about the free trial ending.
+- Make the subject line less salesy, I think.
+- Keep it sounding like the other emails. Priya wrote those and people liked them.
+
+Don't change the first two emails; those are fine.</div>
+        <div class="h6">Original<span class="grow"></span><span class="link" style="font-weight:400">Copy</span></div>
+        <div class="tx s2">ok so the third email is too long I think, can you rewrite it shorter but keep the part about the free trial ending, and um make the subject line less salesy I think. don't touch the first two emails those are fine. oh and it should still sound like the other emails because Priya wrote those and people liked them</div>
+        <div class="h6">Usage</div>
+        <dl class="kv"><dt>Rewriter</dt><dd>Gemini 4 Neon · low</dd><dt>Guide</dt><dd>31,240 tokens</dd><dt>Of which cached</dt><dd>22,000 tokens</dd><dt>Draft</dt><dd>96 tokens</dd><dt>Output</dt><dd>400 tokens</dd><dt>Cost</dt><dd>$0.04</dd></dl>
+      </div>
+    </div>
+  </div></div>
+
+  <h3>Settings: Targets</h3>
+  <div class="pad"><div class="win mac" style="width:1160px;height:660px;flex-direction:column">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tb" style="padding-left:92px"><span class="grow"></span><span class="tbg"><span>History</span><span class="on">Settings</span></span><span class="grow" style="display:flex;justify-content:flex-end"><span class="pop">Jump to Targets</span></span></div>
+    <div class="page" style="border-top:.5px solid var(--sep)">
+      <div class="h6">Targets<span class="grow"></span><span class="s2" style="font-weight:400;font-size:13px;letter-spacing:0;margin-right:6px">Default rewriter</span><span class="pop" style="font-weight:400;font-size:13px;letter-spacing:0">Gemini 4 Neon</span><span class="pop" style="font-weight:400;font-size:13px;letter-spacing:0;margin-left:6px">Low</span></div>
+      <div class="card"><table class="tbl">
+        <tr><th style="width:36px"></th><th style="width:120px">Lab</th><th>Found in</th><th style="width:150px">Fallback target</th><th style="width:150px">Rewriter</th><th style="width:76px">Effort</th><th style="width:84px" class="num">Guide pages</th><th style="width:70px" class="num">30 days</th><th style="width:74px" class="num">Avg cost</th></tr>
+        <tr><td><span class="ck on"><i class="sf sf-checkmark-semibold"></i></span></td><td>Anthropic</td><td class="s2">Claude app, claude.ai, Claude Code</td><td><span class="ppl" style="color:var(--label)">Claude Opus 5.5</span></td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">14</td><td class="num">171</td><td class="num">$0.04</td></tr>
+        <tr><td><span class="ck on"><i class="sf sf-checkmark-semibold"></i></span></td><td>OpenAI</td><td class="s2">ChatGPT app, chatgpt.com, Codex</td><td><span class="ppl" style="color:var(--label)">GPT-6.2 Sol</span></td><td><span class="ppl" style="color:var(--label)">GPT-6.1 Terra</span></td><td><span class="ppl" style="color:var(--label)">Low</span></td><td class="num">11</td><td class="num">88</td><td class="num">$0.03</td></tr>
+        <tr><td><span class="ck on"><i class="sf sf-checkmark-semibold"></i></span></td><td>Google</td><td class="s2">Gemini app, gemini.google.com, Antigravity, Gemini CLI</td><td><span class="ppl" style="color:var(--label)">Gemini 4 Hydrogen</span></td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">9</td><td class="num">46</td><td class="num">$0.03</td></tr>
+        <tr><td><span class="ck on"><i class="sf sf-checkmark-semibold"></i></span></td><td>xAI</td><td class="s2">grok.com, Grok Build</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">4</td><td class="num">7</td><td class="num">$0.02</td></tr>
+        <tr><td><span class="ck"></span></td><td>Meta</td><td class="s2">meta.ai, Muse Code</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">3</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck"></span></td><td>Qwen</td><td class="s2">chat.qwen.ai</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">2</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck"></span></td><td>Moonshot</td><td class="s2">kimi.com</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">2</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck"></span></td><td>Z.ai</td><td class="s2">chat.z.ai</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">3</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck"></span></td><td>DeepSeek</td><td class="s2">chat.deepseek.com</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">2</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck"></span></td><td>MiniMax</td><td class="s2">agent.minimax.io</td><td class="s2">General guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">2</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+        <tr><td><span class="ck on"><i class="sf sf-checkmark-semibold"></i></span></td><td>Other apps</td><td class="s2">Anything else</td><td class="s2">Lab-neutral guide</td><td><span class="ppl">Default</span></td><td><span class="ppl">Default</span></td><td class="num">1</td><td class="num s3">–</td><td class="num s3">–</td></tr>
+      </table></div>
+      <div class="h6">Tested Apps<span class="grow"></span><span class="btn" style="font-weight:400;letter-spacing:0">Test the Front App…</span></div>
+      <div class="card"><table class="tbl">
+        <tr><th style="width:200px">App</th><th style="width:120px">Kind</th><th>Model read from</th><th style="width:120px">Paste</th><th style="width:120px">Tested</th><th style="width:170px">Result</th></tr>
+        <tr><td>Claude</td><td class="s2">App</td><td>Model picker</td><td>In place</td><td>28 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>ChatGPT</td><td class="s2">App</td><td>Model picker</td><td>In place</td><td>28 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+      </table></div>
+    </div>
+  </div></div>
+
+  <h3>Settings: Tested Apps and Shortcuts</h3>
+  <div class="pad"><div class="win mac" style="width:1160px;height:660px;flex-direction:column">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tb" style="padding-left:92px"><span class="grow"></span><span class="tbg"><span>History</span><span class="on">Settings</span></span><span class="grow" style="display:flex;justify-content:flex-end"><span class="pop">Jump to Tested Apps</span></span></div>
+    <div class="page" style="border-top:.5px solid var(--sep)">
+      <div class="h6">Tested Apps<span class="grow"></span><span class="btn" style="font-weight:400;letter-spacing:0">Test the Front App…</span></div>
+      <div class="card"><table class="tbl">
+        <tr><th style="width:200px">App</th><th style="width:120px">Kind</th><th>Model read from</th><th style="width:120px">Paste</th><th style="width:120px">Tested</th><th style="width:170px">Result</th></tr>
+        <tr><td>Claude</td><td class="s2">App</td><td>Model picker</td><td>In place</td><td>28 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>ChatGPT</td><td class="s2">App</td><td>Model picker</td><td>In place</td><td>28 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>Claude Code</td><td class="s2">Terminal</td><td>Claude Code's settings file</td><td>Clipboard</td><td>24 Nov 2026</td><td><i class="sf sf-doc-on-clipboard org"></i> Copies; paste with ⌘V</td></tr>
+        <tr><td>Antigravity</td><td class="s2">App</td><td>Fallback target</td><td>In place</td><td>22 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>gemini.google.com</td><td class="s2">Web · Safari</td><td>Fallback target</td><td>In place</td><td>22 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>grok.com</td><td class="s2">Web · Safari</td><td>General guide</td><td>In place</td><td>21 Nov 2026</td><td><i class="sf sf-checkmark-circle-fill grn"></i> Works</td></tr>
+        <tr><td>Codex CLI</td><td class="s2">Terminal</td><td>Codex's config file</td><td class="s3">–</td><td class="s3">–</td><td class="s2">Not tested</td></tr>
+        <tr><td>Gemini CLI</td><td class="s2">Terminal</td><td>Fallback target</td><td class="s3">–</td><td class="s3">–</td><td class="s2">Not tested</td></tr>
+        <tr><td>chatgpt.com</td><td class="s2">Web · Firefox</td><td class="s3">–</td><td class="s3">–</td><td class="s3">–</td><td class="s2">Not tested</td></tr>
+      </table></div>
+      <div class="h6">Shortcuts</div>
+      <div class="group">
+        <div class="r">Rewrite Selection<span class="grow"></span><span class="tf" style="width:120px;justify-content:center;letter-spacing:.08em">⌃⌥⌘R</span></div>
+        <div class="r">Restore Original<span class="grow"></span><span class="tf" style="width:120px;justify-content:center;letter-spacing:.08em">⌃⌥⌘Z</span></div>
+        <div class="r">Paste Last Rewrite<span class="grow"></span><span class="tf" style="width:120px;justify-content:center;letter-spacing:.08em">⌃⌥⌘V</span></div>
+      </div>
+      <div class="h6">API Keys</div>
+      <div class="group">
+        <div class="r">Google<span class="grow"></span><span class="s2">Keychain · added 30 Nov 2026</span><span class="btn">Replace…</span></div>
+        <div class="r">Anthropic<span class="grow"></span><span class="s2">None</span><span class="btn">Add…</span></div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2>First run</h2>
+  <p class="built">Built with one fixed-size <code>Window</code> holding a <code>Form</code>: every step is a row with its own control and a live status, so setup can be done in any order and reopened from Settings. Status from <code>AXIsProcessTrusted()</code> and <code>CGPreflightScreenCaptureAccess()</code>; the key goes from a <code>SecureField</code> into the Keychain with <code>SecItemAdd</code>. The last row runs a real rewrite and reports its time and cost.</p>
+  <div class="grid2" style="margin-top:14px">
+    <figure><figcaption>Part-way: permissions answered, key being added</figcaption>
+      <div class="win mac setup"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="top"><div class="appicon" style="width:44px;height:44px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25)"><svg style="width:30px;height:30px"><use href="#bfl"/></svg></div><div><div class="t17 bd">Set Up Bitfluent</div><div class="s2">Press ⌃⌥⌘R on selected text and Bitfluent rewrites it for the model it's going to.</div></div></div>
+        <div class="group" style="margin:0 20px">
+          <div class="st"><span class="n ok"><i class="sf sf-checkmark-semibold"></i></span><div class="grow"><div class="md">Accessibility</div><div class="t11 s2">Reads the selected text, the model picker's label and recent messages. Pastes the rewrite.</div></div><span class="grn" style="white-space:nowrap">Allowed</span></div>
+          <div class="st"><span class="n">2</span><div class="grow"><div class="md">Screen Recording <span class="s2" style="font-weight:400">· optional</span></div><div class="t11 s2">Reads the front window from a screenshot when an app exposes no text. macOS shows a purple dot while it does.</div></div><span class="s2" style="white-space:nowrap">Skipped</span><span class="btn">Allow…</span></div>
+          <div class="st"><span class="n cur">3</span><div class="grow"><div class="md">API key</div><div class="t11 s2" style="margin-bottom:8px">One key is enough. Google's runs the default rewriter, Gemini 4 Neon.</div><div class="row-x" style="gap:6px"><span class="pop">Google</span><span class="tf focus grow" style="letter-spacing:.12em">••••••••••••••••••••</span><span class="btn pri">Save to Keychain</span></div></div></div>
+          <div class="st"><span class="n">4</span><div class="grow"><div class="md">Guidance library</div><div class="t11 s2">Each lab's official prompting guide: 167 pages from 12 labs.</div></div><span class="btn">Install</span></div>
+          <div class="st dim"><span class="n">5</span><div class="grow"><div class="md">Test rewrite</div><div class="t11 s2">Needs an API key and the guidance library.</div></div></div>
+        </div>
+        <div style="position:absolute;right:20px;bottom:18px"><span class="btn lg pri off">Start Using Bitfluent</span></div>
+      </div></figure>
+    <figure><figcaption>Complete, after the test rewrite</figcaption>
+      <div class="win mac setup"><div class="lights dim2"><i></i><i></i><i></i></div>
+        <div class="top"><div class="appicon" style="width:44px;height:44px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.25)"><svg style="width:30px;height:30px"><use href="#bfl"/></svg></div><div><div class="t17 bd">Set Up Bitfluent</div><div class="s2">Press ⌃⌥⌘R on selected text and Bitfluent rewrites it for the model it's going to.</div></div></div>
+        <div class="group" style="margin:0 20px">
+          <div class="st"><span class="n ok"><i class="sf sf-checkmark-semibold"></i></span><div class="grow md">Accessibility</div><span class="grn">Allowed</span></div>
+          <div class="st"><span class="n">2</span><div class="grow md">Screen Recording <span class="s2" style="font-weight:400">· optional</span></div><span class="s2">Skipped</span><span class="btn">Allow…</span></div>
+          <div class="st"><span class="n ok"><i class="sf sf-checkmark-semibold"></i></span><div class="grow md">API key</div><span class="s2">Google · in Keychain</span></div>
+          <div class="st"><span class="n ok"><i class="sf sf-checkmark-semibold"></i></span><div class="grow md">Guidance library</div><span class="s2">167 pages · updated today</span></div>
+          <div class="st"><span class="n ok"><i class="sf sf-checkmark-semibold"></i></span><div class="grow"><div class="md">Test rewrite</div>
+            <div class="row-x" style="gap:8px;margin:8px 0"><span class="s2">Rewrite for</span><span class="pop">Claude Opus 5.5</span><span class="grow"></span><span class="s2">Select the text, then</span><span class="kbd">⌃⌥⌘R</span></div>
+            <div class="tbox" style="border-radius:8px;padding:8px 10px;line-height:18px">Tell me which months had the highest refunds in this spreadsheet, and why if you can tell. I think it was March, but I'm not sure.</div>
+            <dl class="kv" style="grid-template-columns:auto auto auto auto 1fr;gap:0 14px;margin-top:9px"><dt>Time</dt><dd>9.4s</dd><dt>Cost</dt><dd>$0.13</dd><dd class="s2" style="text-align:left">Later rewrites reuse the cached guide and cost less.</dd></dl>
+          </div></div>
+        </div>
+        <div style="position:absolute;right:20px;bottom:18px"><span class="btn lg pri">Start Using Bitfluent</span></div>
+      </div></figure>
+  </div>
+
+  <h2>Menu-bar glyph and app icon</h2>
+  <p class="built">A margin rule and three lines of figures. In the menu bar the glyph is followed by the running time, so the status item itself is the progress indicator. The icon would be layered in Icon Composer: graphite background, the lines as a tinted glass layer.</p>
+  <div class="bare" style="align-items:center;margin-top:18px">
+    <div class="appicon"><svg><use href="#bfl"/></svg></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="strip l mac"><svg><use href="#bfl"/></svg><span style="margin-left:-9px;font-size:12px;font-weight:500">0:04</span><i class="sf sf-wifi" style="font-size:14px"></i><i class="sf sf-battery-75percent" style="font-size:14px"></i></div>
+      <div class="strip d mac"><svg><use href="#bfl"/></svg><span style="margin-left:-9px;font-size:12px;font-weight:500">0:04</span><i class="sf sf-wifi" style="font-size:14px"></i><i class="sf sf-battery-75percent" style="font-size:14px"></i></div>
+    </div>
+    <svg style="width:96px;height:96px;color:var(--page-ink)"><use href="#bfl"/></svg>
+  </div>
+</main>
+</body>
+</html>
