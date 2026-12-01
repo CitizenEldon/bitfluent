@@ -82,7 +82,10 @@ nonisolated struct AX: @unchecked Sendable, Equatable {
 }
 
 nonisolated enum Access {
-    static let electronApps: Set = ["com.anthropic.claudefordesktop", "com.openai.codex", "com.google.antigravity"]
+    static let electronApps: Set = [
+        "com.anthropic.claudefordesktop", "com.openai.codex", "com.google.antigravity",
+        "com.todesktop.230313mzl4w4u92", "com.anysphere.sand",  // Grok Build (formerly Cursor), Grok Bot
+    ]
     static let textRoles: Set = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
     static let chatApps: Set = electronApps.union(["com.openai.chat"])
 
@@ -104,7 +107,7 @@ nonisolated enum Access {
 
     // Words that appear in model pickers (SPEC §2), matched as whole words.
     private static let pickerWords = try! NSRegularExpression(
-        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein)\b"#)
+        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ \d.]*)\b"#)
 
     static func pickerLabel(_ text: String?) -> String? {
         guard let text, !text.isEmpty, text.utf16.count <= 60,

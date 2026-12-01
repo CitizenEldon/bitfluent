@@ -22,7 +22,7 @@ nonisolated enum SurfaceDetector {
         "net.kovidgoyal.kitty": .other,
         "com.github.wez.wezterm": .other,
     ]
-    static let agents: Set = ["claude", "codex", "agy", "gemini", "grok", "muse", "opencode", "qwen"]
+    static let agents: Set = ["claude", "codex", "agy", "gemini", "grok", "muse", "opencode", "qwen", "hermes"]
 
     /// The agent a process command line runs: its program's name, or for a script run by an
     /// interpreter (`node /opt/homebrew/bin/qwen`), the script's name.
@@ -31,6 +31,9 @@ nonisolated enum SurfaceDetector {
         guard let program = words.first else { return nil }
         if agents.contains(program) { return program }
         if ["node", "bun", "python3", "python", "deno"].contains(program), words.count > 1, agents.contains(words[1]) { return words[1] }
+        if program == "ssh" {  // an agent run on another machine (the hermes wrapper execs ssh … /path/to/hermes)
+            return commandLine.split(separator: " ").lazy.map { String($0.split(separator: "/").last ?? "") }.last(where: agents.contains)
+        }
         return nil
     }
 

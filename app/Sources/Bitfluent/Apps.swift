@@ -71,13 +71,15 @@ final class AppCatalog {
     static let shared = AppCatalog()
     static let agentNames = [
         "claude": "Claude Code", "codex": "Codex", "agy": "Antigravity CLI", "gemini": "Gemini CLI", "grok": "Grok Build",
-        "muse": "Muse Code",
+        "muse": "Muse Code", "opencode": "OpenCode", "qwen": "Qwen Code", "hermes": "Hermes",
     ]
 
     private static let shipped = [
         AppEntry(id: "com.anthropic.claudefordesktop", name: "Claude", kind: .app, builtIn: true, readsPicker: true, outcome: .replaced),
         AppEntry(id: "com.openai.codex", name: "ChatGPT", kind: .app, builtIn: true, readsPicker: true, outcome: .replaced),
         AppEntry(id: "com.google.antigravity", name: "Antigravity", kind: .app),
+        AppEntry(id: "com.todesktop.230313mzl4w4u92", name: "Grok Build", kind: .app),
+        AppEntry(id: "com.anysphere.sand", name: "Grok Bot", kind: .app),
         AppEntry(id: "terminal:claude", name: "Claude Code", kind: .terminal),
         AppEntry(id: "terminal:codex", name: "Codex", kind: .terminal),
         AppEntry(id: "web:gemini.google.com", name: "gemini.google.com", kind: .web),

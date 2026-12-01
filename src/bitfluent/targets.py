@@ -77,7 +77,12 @@ APPS = {
     "com.openai.codex": ("openai", "the ChatGPT desktop app", "chatgpt"),
     "com.openai.chat": ("openai", "the ChatGPT desktop app", "chatgpt"),
     "com.google.antigravity": ("google", f"Google Antigravity ({AGENT})", "antigravity"),
+    # Grok Build is the Cursor app renamed; its picker offers several labs' models (MULTI_LAB).
+    "com.todesktop.230313mzl4w4u92": ("xai", f"the Grok Build desktop app ({AGENT})", "grok-build"),
+    "com.anysphere.sand": ("xai", "the Grok Bot desktop app", "chat"),
 }
+# Surfaces that run models from several labs: a picker label or model id from any lab decides it.
+MULTI_LAB = {"grok-build", "hermes", "opencode"}
 
 HOSTS = {
     "claude.ai": ("anthropic", "claude.ai in a web browser", "claude-app"),
@@ -107,6 +112,8 @@ TERMINAL_AGENTS = {
     "qwen": ("qwen", f"Qwen Code in a terminal ({AGENT})", "qwen-code"),
     # OpenCode runs models from any provider; its configured model decides the lab.
     "opencode": ("other", f"OpenCode in a terminal ({AGENT})", "opencode"),
+    # Hermes runs models from any provider; the app reads its model id from the screen.
+    "hermes": ("other", f"the Hermes agent in a terminal ({AGENT})", "hermes"),
 }
 APP_MODES = {
     ("com.openai.codex", "codex"): (f"Codex in the ChatGPT desktop app ({AGENT})", "codex"),
@@ -214,6 +221,25 @@ def detect_lab(surface: Surface) -> tuple[str, str, str, str]:
     return "other", name if name.startswith("the ") else f"{name}", "chat", ""
 
 
+MODEL_ID_LABS = (("claude-", "anthropic"), ("gpt-", "openai"), ("gemini-", "google"), ("grok-", "xai"),
+                 ("muse-", "meta"), ("qwen", "qwen"), ("kimi-", "moonshot"), ("glm-", "zai"),
+                 ("deepseek-", "deepseek"), ("minimax-", "minimax"), ("flux-", "bfl"))
+
+
+def lab_and_model_from_label(label: str) -> tuple[str, str] | None:
+    """For surfaces that run any lab's models: a known model id in the label, else any lab's picker words."""
+    text = (label or "").lower()
+    for model_id in sorted(MODEL_NAMES, key=len, reverse=True):
+        if re.search(rf"(?<![\w.-]){re.escape(model_id.lower())}(?![\w.-])", text):
+            lab = next((lab for prefix, lab in MODEL_ID_LABS if model_id.lower().startswith(prefix)), "other")
+            return lab, model_id
+    for lab in LABELS:
+        picked = model_from_label(lab, label)
+        if picked:
+            return lab, picked
+    return None
+
+
 def model_from_label(lab: str, label: str) -> str | None:
     text = (label or "").lower()
     for pattern, model_id in LABELS.get(lab, []):
@@ -236,6 +262,8 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
     picked = model_from_label(lab, model_label)
     if picked:
         return _target(lab, picked, desc, tag, "label")
+    if tag in MULTI_LAB and (found := lab_and_model_from_label(model_label)):
+        return _target(found[0], found[1], desc, tag, "label")
     configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
     if tag == "opencode" and "/" in configured:  # OpenCode: "anthropic/claude-opus-5-5" picks the lab too
         provider, configured = configured.split("/", 1)

@@ -99,6 +99,19 @@ enum TerminalInput {
         return nil
     }
 
+    /// The last model id ("claude-opus-5-5", "gpt-6.2-sol") in the screen's bottom lines, for agents
+    /// that show their model in a footer.
+    static func modelID(in screen: String) -> String? {
+        let bottom = screen.split(separator: "\n").suffix(12).joined(separator: "\n")
+        let pattern = try! NSRegularExpression(
+            pattern: #"\b(claude-[a-z]+-\d+(-\d+)?|gpt-\d[\w.-]*|gemini-[\w.-]+|grok-[\w.-]+|qwen[\w.-]+|kimi-[\w.-]+|glm-[\w.-]+|deepseek-[\w.-]+)\b"#,
+            options: .caseInsensitive)
+        let range = NSRange(bottom.startIndex..., in: bottom)
+        guard let match = pattern.matches(in: bottom, range: range).last, let found = Range(match.range, in: bottom) else { return nil }
+        Log.app.info("terminal model id: \(bottom[found], privacy: .public)")
+        return String(bottom[found])
+    }
+
     /// Deletes the current input (`length` characters, the cursor at its end) and types `text`.
     static func replace(length: Int, with text: String) async {
         await Keys.waitForModifiersReleased()

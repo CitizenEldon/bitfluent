@@ -30,6 +30,8 @@ struct Capture {
     var isTerminal = false
     /// A terminal agent's input line as read from the screen; it's replaced by keystrokes.
     var terminalInput: String?
+    /// The terminal's screen, when it was read.
+    var screen: String?
 }
 
 /// The first-run "Try it" page: a text box inside Bitfluent with a target the user picked.
@@ -153,6 +155,7 @@ final class Rewriter {
         {
             capture.text = input
             capture.terminalInput = input
+            capture.screen = screen
             return capture
         }
         let selected = element?.string(kAXSelectedTextAttribute) ?? ""
@@ -240,7 +243,10 @@ final class Rewriter {
                 scanned = scan
             }
         }
-        let label = await context.pickerLabel(pid: app.processIdentifier)
+        var label = await context.pickerLabel(pid: app.processIdentifier)
+        if label.isEmpty, surface.terminalProcess == "hermes", let screen = capture.screen {
+            label = TerminalInput.modelID(in: screen) ?? ""  // Hermes shows its model id in its footer
+        }
         Log.app.info("""
             capture in \(bundleID, privacy: .public): box \(capture.element?.role ?? "none", privacy: .public), \
             \(capture.text.count) chars, \(capture.box == nil ? "copied" : "read", privacy: .public); tree \(context.nodes) nodes\
