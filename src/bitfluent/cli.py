@@ -1,4 +1,4 @@
-"""Command line: `prompt-revision serve | rewrite | status | history | refresh | install-agent | uninstall-agent`."""
+"""Command line: `bitfluent serve | rewrite | status | history | refresh | install-agent | uninstall-agent`."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import client, paths
 
-LABEL = "local.prompt-revision.service"
+LABEL = "local.bitfluent.service"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 
 
@@ -43,7 +43,7 @@ def cmd_rewrite(args) -> None:
     try:
         res = client.call("POST", "/v1/rewrite", body, timeout=180)
     except client.ServiceUnavailable as exc:
-        sys.exit(f"prompt-revision: {exc}")
+        sys.exit(f"bitfluent: {exc}")
     if args.json:
         _print(res)
     elif res.get("ok"):
@@ -52,14 +52,14 @@ def cmd_rewrite(args) -> None:
         print(f"\n[{t['model']} in {t['surface']} | {r.get('served_by', r['model'])} {r['effort']} | "
               f"{res['latency_ms']} ms | ${res.get('cost_usd')}]", file=sys.stderr)
     else:
-        sys.exit(f"prompt-revision: {res.get('error')}")
+        sys.exit(f"bitfluent: {res.get('error')}")
 
 
 def cmd_status(_args) -> None:
     try:
         _print(client.call("GET", "/v1/health", timeout=5))
     except client.ServiceUnavailable as exc:
-        sys.exit(f"prompt-revision: {exc}")
+        sys.exit(f"bitfluent: {exc}")
 
 
 def cmd_history(args) -> None:
@@ -82,11 +82,11 @@ def cmd_refresh(_args) -> None:
 
 
 def cmd_install_agent(_args) -> None:
-    program = paths.REPO / ".venv" / "bin" / "prompt-revision"
+    program = paths.REPO / ".venv" / "bin" / "bitfluent"
     if not program.exists():
         sys.exit(f"missing {program}; run `uv sync` first")
     paths.ensure_dirs()
-    template = (paths.REPO / "launchd" / "prompt-revision.plist.template").read_text()
+    template = (paths.REPO / "launchd" / "bitfluent.plist.template").read_text()
     plist = template.format(label=LABEL, program=program, repo=paths.REPO, logs=paths.LOGS)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
@@ -108,7 +108,7 @@ def cmd_restart(_args) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="prompt-revision")
+    p = argparse.ArgumentParser(prog="bitfluent")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve", help="run the background service (the LaunchAgent runs this)").set_defaults(fn=cmd_serve)
 

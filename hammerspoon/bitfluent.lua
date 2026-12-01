@@ -1,12 +1,12 @@
--- prompt_revision front end for Hammerspoon (SPEC §6).
+-- bitfluent front end for Hammerspoon (SPEC §6).
 -- ⌃⌥⌘R rewrites the selected text for the model it's going to; ⌃⌥⌘Z puts the last original back;
 -- ⌃⌥⌘V pastes the last rewrite (for when focus changed before it arrived). Never presses Enter.
 
 local M = {}
 
 local HOME = os.getenv("HOME")
-local REPO = HOME .. "/Developer/prompt_revision"
-local SUPPORT = HOME .. "/Library/Application Support/prompt-revision"
+local REPO = HOME .. "/Developer/bitfluent"
+local SUPPORT = HOME .. "/Library/Application Support/Bitfluent"
 
 M.config = {
   hotkeys = {
@@ -19,7 +19,7 @@ M.config = {
   contextChars = 6000,
   axBudget = 0.8, -- seconds allowed for reading context from Accessibility
   axMaxNodes = 6000,
-  ocrHelper = REPO .. "/bin/prompt-revision-ocr",
+  ocrHelper = REPO .. "/bin/bitfluent-ocr",
   ocrTimeout = 4,
 }
 
@@ -90,7 +90,7 @@ end
 local function request(method, path, body, callback)
   local token = (readFile(SUPPORT .. "/token") or ""):gsub("%s+", "")
   if token == "" then
-    callback(nil, "the prompt-revision service isn't installed (no token)")
+    callback(nil, "the bitfluent service isn't installed (no token)")
     return
   end
   local url = "http://127.0.0.1:" .. servicePort() .. path
@@ -101,7 +101,7 @@ local function request(method, path, body, callback)
       if ok and decoded then return callback(decoded, nil) end
       return callback(nil, "bad response from the service")
     elseif status <= 0 then
-      return callback(nil, "the prompt-revision service isn't running")
+      return callback(nil, "the bitfluent service isn't running")
     end
     return callback(nil, "service error " .. tostring(status))
   end
@@ -686,7 +686,7 @@ function M.start()
     end
   end)
   M.watcher:start()
-  log.i("prompt_revision loaded; service port " .. servicePort())
+  log.i("bitfluent loaded; service port " .. servicePort())
   return M
 end
 

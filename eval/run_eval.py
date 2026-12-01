@@ -25,8 +25,8 @@ from datetime import date, datetime
 from pathlib import Path
 from statistics import mean
 
-from prompt_revision import client, guidance, pricing, targets
-from prompt_revision.config import provider_for
+from bitfluent import client, guidance, pricing, targets
+from bitfluent.config import provider_for
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE / "runs"
@@ -314,7 +314,7 @@ _system_cache: dict[tuple, str] = {}
 def guidance_text(target: targets.Target) -> str:
     key = (target.lab, target.model_key, target.surface_tag)
     if key not in _guidance_cache:
-        from prompt_revision import config as _config
+        from bitfluent import config as _config
         _guidance_cache[key] = guidance.assemble(target, guidance.from_config(_config.load()))  # installed pack
     return _guidance_cache[key]
 
@@ -486,7 +486,7 @@ def judge_worker(t: Task, budget: Budget, est: Estimator):
     user = judge_user(item, target, labels, [pl["shown"][c] for c in order])
     body = {
         "model": t.model, "system": system, "effort": EFFORT, "json_schema": judge_schema(labels, compact=t.model.startswith("claude-")),
-        "cache_key": f"prompt-revision-eval:judge:{target.lab}:{target.model_key or target.model}",
+        "cache_key": f"bitfluent-eval:judge:{target.lab}:{target.model_key or target.model}",
         "max_output_tokens": 16000, "timeout": 300, "cache_ttl": CACHE_TTL,
     }
     data, res, calls, err = call_with_retry(t, budget, est, body | {"user": user},
@@ -1068,9 +1068,9 @@ def main() -> None:
         try:
             healthy = client.call("GET", "/v1/health", timeout=5).get("ok") is True
         except client.ServiceUnavailable as exc:
-            sys.exit(f"prompt-revision service: {exc}")
+            sys.exit(f"bitfluent service: {exc}")
         if not healthy:
-            sys.exit("service not healthy; check `prompt-revision status`")
+            sys.exit("service not healthy; check `bitfluent status`")
         rtasks = rewrite_tasks(run) if "rewrite" in args.phases else []
         n_j, proj = projected_cost(run, rtasks)
         if rtasks or n_j:

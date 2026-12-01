@@ -1,8 +1,8 @@
 import pytest
 
-from prompt_revision import pricing, prompt
-from prompt_revision import targets
-from prompt_revision.targets import Surface, resolve
+from bitfluent import pricing, prompt
+from bitfluent import targets
+from bitfluent.targets import Surface, resolve
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,7 @@ def test_terminal_agent_uses_configured_model(monkeypatch):
 
 def test_aliases_and_page_selection(tmp_path):
     import json
-    from prompt_revision import guidance
+    from bitfluent import guidance
     pages = [
         {"lab": "openai", "slug": "prompting", "title": "P", "url": "u", "kind": "general", "models": [], "surfaces": [], "file": "openai/prompting.md", "chars": 1},
         {"lab": "openai", "slug": "using-gpt-6-2", "title": "U", "url": "u", "kind": "model", "models": ["gpt-6.2-sol"], "surfaces": [], "file": "openai/u.md", "chars": 1},

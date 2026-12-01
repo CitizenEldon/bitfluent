@@ -91,7 +91,7 @@ def assemble(target: Target, pack: Pack) -> str:
         docs.append(f'<document title="{page["title"]}" source="{page["url"]}">\n{path.read_text().strip()}\n</document>')
     if not docs:
         neutral = paths.GUIDANCE / "neutral.md"
-        docs.append(f'<document title="Lab-neutral prompting guidance" source="prompt_revision">\n{neutral.read_text().strip()}\n</document>')
+        docs.append(f'<document title="Lab-neutral prompting guidance" source="bitfluent">\n{neutral.read_text().strip()}\n</document>')
     return "\n\n".join(docs)
 
 

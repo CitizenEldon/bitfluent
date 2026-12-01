@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 import run_eval as E
-from prompt_revision.config import provider_for
+from bitfluent.config import provider_for
 
 DATA = E.HERE / "data" / "approach_prompts.jsonl"
 SETTINGS = [("gemini-4-argon", "low"), ("gemini-4-argon", "medium"), ("gpt-6.1-terra", "medium"),
@@ -171,7 +171,7 @@ def judge_worker(t: E.Task, budget: E.Budget, est: E.Estimator):
     body = {"model": t.model, "system": JUDGE_SYSTEM, "effort": E.EFFORT,
             "user": judge_user(item, labels, [pl["answers"][v] for v in order]),
             "json_schema": E.judge_schema(labels, compact=True, lists=NOTES, criteria=CRITERIA, key=KEY),
-            "cache_key": "prompt-revision-eval:intent-judge", "max_output_tokens": 20000, "timeout": 900,
+            "cache_key": "bitfluent-eval:intent-judge", "max_output_tokens": 20000, "timeout": 900,
             "cache_ttl": E.CACHE_TTL}
     check = lambda r: E.validate(r.get("text", ""), labels, lists=NOTES, criteria=CRITERIA, key=KEY)  # noqa: E731
     data, res, calls, err = E.call_with_retry(t, budget, est, body, check, E.JSON_RETRY_NOTE)

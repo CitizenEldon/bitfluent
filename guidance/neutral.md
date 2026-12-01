@@ -1,4 +1,4 @@
-# Lab-neutral prompting guidance (written for prompt_revision)
+# Lab-neutral prompting guidance (written for bitfluent)
 
 Used when the target model's lab has no guidance in the manifest (for example Grok or Meta AI).
 

@@ -1,4 +1,4 @@
-# prompt_revision — version 1 design
+# bitfluent — version 1 design
 
 Decided with the user on 2026-11-14. Research behind it: model lineups, API docs and pricing as published that day.
 
@@ -20,7 +20,7 @@ The user dictates into a prompt field (mostly the Claude and ChatGPT desktop app
 ## Components
 
 ```
-src/prompt_revision/    Python package (uv): service, CLI, engine, backends, targets, guidance
+src/bitfluent/    Python package (uv): service, CLI, engine, backends, targets, guidance
 prompts/rewrite_core.md rewriter instructions (template)
 guidance/manifest.toml  official source pages per lab and model
 guidance/cache/         fetched pages + metadata (Git-ignored)
@@ -32,12 +32,12 @@ eval/                   model comparison harness (data, runs, reports Git-ignore
 
 ### 1. Background service
 - Python, managed with `uv`, using the official SDKs: `anthropic`, `openai`, `google-genai`.
-- Started at login by a LaunchAgent. Listens on `127.0.0.1` only and requires a random token kept in a 0600 file under `~/Library/Application Support/prompt-revision/`.
+- Started at login by a LaunchAgent. Listens on `127.0.0.1` only and requires a random token kept in a 0600 file under `~/Library/Application Support/Bitfluent/`.
 - At start, reads the three keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). A lookup takes about 0.4 s per key. No key ever goes into an environment variable visible to other processes.
 - Keeps clients and HTTP connections warm.
 - `POST /rewrite`: input is the text, the detected surface (bundle ID, URL, terminal process), the model label read from the app's picker if any, and optional context. Output is the rewrite, target, rewriter model, latency and token usage.
-- Logs every original and rewrite to a local `history.jsonl` (used by "restore original"; rotate it). Logs to `~/Library/Logs/prompt-revision/`.
-- A CLI (`prompt-revision rewrite --target … < draft.txt`) calls the same engine, for testing and later integrations.
+- Logs every original and rewrite to a local `history.jsonl` (used by "restore original"; rotate it). Logs to `~/Library/Logs/Bitfluent/`.
+- A CLI (`bitfluent rewrite --target … < draft.txt`) calls the same engine, for testing and later integrations.
 
 ### 2. Targets
 Detect the lab and the **surface** (where the prompt is typed) from the app, URL or terminal agent; then the model from the picker label. Without a readable label, use the model the terminal agent is configured for (`~/.codex/config.toml`, `~/.claude/settings.json`), then the surface's default, then the lab's. Each target carries a surface tag (`chatgpt`, `codex`, `claude-code`, `claude-app`, `antigravity`, `gemini-app`, `gemini-cli`, `grok-build`, `muse-code`, `chat`) that selects environment-specific guidance.

@@ -1,4 +1,4 @@
-// prompt-revision-ocr: capture the front window of a process and print its text.
+// bitfluent-ocr: capture the front window of a process and print its text.
 // Usage and exit codes: see ../../README.md.
 
 import CoreGraphics
@@ -7,7 +7,7 @@ import ImageIO
 import ScreenCaptureKit
 import Vision
 
-let usage = "usage: prompt-revision-ocr (--pid <pid> | --image PATH) [--max-chars N] [--exclude-bottom FRACTION] [--json]"
+let usage = "usage: bitfluent-ocr (--pid <pid> | --image PATH) [--max-chars N] [--exclude-bottom FRACTION] [--json]"
 
 struct Failure: Error {
     var code: Int32  // 1 other, 2 no window, 3 no Screen Recording permission
@@ -15,7 +15,7 @@ struct Failure: Error {
 
     static let permission = Failure(
         code: 3,
-        message: "Screen Recording permission is missing: grant it to the app that runs prompt-revision-ocr "
+        message: "Screen Recording permission is missing: grant it to the app that runs bitfluent-ocr "
             + "(e.g. Hammerspoon) in System Settings > Privacy & Security > Screen & System Audio Recording.")
 }
 
@@ -187,7 +187,7 @@ func tail(_ s: String, _ n: Int) -> String {
 }
 
 @main
-struct PromptRevisionOCR {
+struct BitfluentOCR {
     static func main() async {
         let start = ContinuousClock.now
         do {
@@ -216,10 +216,10 @@ struct PromptRevisionOCR {
             }
             exit(0)
         } catch let f as Failure {
-            FileHandle.standardError.write(Data("prompt-revision-ocr: \(f.message)\n".utf8))
+            FileHandle.standardError.write(Data("bitfluent-ocr: \(f.message)\n".utf8))
             exit(f.code)
         } catch {
-            FileHandle.standardError.write(Data("prompt-revision-ocr: \(error.localizedDescription)\n".utf8))
+            FileHandle.standardError.write(Data("bitfluent-ocr: \(error.localizedDescription)\n".utf8))
             exit(1)
         }
     }

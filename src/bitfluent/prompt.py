@@ -41,7 +41,7 @@ def build(target: Target, guidance: str, draft: str, context: str = "", template
     parts.append(f"<draft>\n{draft.strip()}\n</draft>")
     # One cache key per target and surface; OpenAI limits prompt_cache_key to 64 characters.
     raw = f"{target.lab}:{target.model_key or target.model}:{target.surface}"
-    key = f"prompt-revision-{hashlib.sha256(raw.encode()).hexdigest()[:24]}"
+    key = f"bitfluent-{hashlib.sha256(raw.encode()).hexdigest()[:24]}"
     return Prompt(system=system, user="\n\n".join(parts), cache_key=key)
 
 

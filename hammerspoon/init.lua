@@ -1,5 +1,5 @@
--- prompt_revision hotkeys (source: ~/Developer/prompt_revision/hammerspoon/prompt_revision.lua)
+-- bitfluent hotkeys (source: ~/Developer/bitfluent/hammerspoon/bitfluent.lua)
 require("hs.ipc")
 hs.autoLaunch(true) -- start Hammerspoon at login so the hotkeys are always there
-package.path = os.getenv("HOME") .. "/Developer/prompt_revision/hammerspoon/?.lua;" .. package.path
-PromptRevision = require("prompt_revision").start()
+package.path = os.getenv("HOME") .. "/Developer/bitfluent/hammerspoon/?.lua;" .. package.path
+Bitfluent = require("bitfluent").start()

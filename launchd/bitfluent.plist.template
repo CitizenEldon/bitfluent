@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Rendered by `prompt-revision install-agent`. Holds no keys: the service reads them from 1Password itself. -->
+<!-- Rendered by `bitfluent install-agent`. Holds no keys: the service reads them from 1Password itself. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>

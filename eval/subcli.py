@@ -15,7 +15,7 @@ from pathlib import Path
 CLAUDE = "/opt/homebrew/bin/claude"
 CODEX = "/opt/homebrew/bin/codex"
 AGY = "/opt/homebrew/bin/agy"
-EMPTY = Path(tempfile.gettempdir()) / "prompt-revision-judging-empty"
+EMPTY = Path(tempfile.gettempdir()) / "bitfluent-judging-empty"
 
 
 class CLIError(Exception):

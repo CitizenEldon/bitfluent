@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 import run_eval as E
-from prompt_revision.config import provider_for
+from bitfluent.config import provider_for
 
 ITEM_PREFIXES = ["0968ea9de2334a", "ad7aaf76efe040", "4909b88a529b4e", "d0e9c5edda0641", "431daf9a045040",
                  "0c7f344b773e4a"]  # chosen by the user: self-contained, no prior conversation or tools needed
@@ -138,7 +138,7 @@ def judge_worker(t: E.Task, budget: E.Budget, est: E.Estimator):
         "model": t.model, "system": JUDGE_SYSTEM, "effort": E.EFFORT,
         "user": judge_user(item, labels, [pl["answers"][v] for v in order]),
         "json_schema": E.judge_schema(labels, compact=True, lists=NOTES, criteria=CRITERIA, key=KEY),
-        "cache_key": "prompt-revision-eval:answer-judge", "max_output_tokens": 16000, "timeout": 300,
+        "cache_key": "bitfluent-eval:answer-judge", "max_output_tokens": 16000, "timeout": 300,
         "cache_ttl": E.CACHE_TTL,
     }
     check = lambda r: E.validate(r.get("text", ""), labels, lists=NOTES, criteria=CRITERIA, key=KEY)  # noqa: E731
@@ -567,7 +567,7 @@ def main() -> None:
         try:
             healthy = E.client.call("GET", "/v1/health", timeout=5).get("ok") is True
         except E.client.ServiceUnavailable as exc:
-            sys.exit(f"prompt-revision service: {exc}")
+            sys.exit(f"bitfluent service: {exc}")
         if not healthy:
             sys.exit("service not healthy")
         counts, proj = projection(run)

@@ -7,11 +7,11 @@ PROMPTS = REPO / "prompts"
 GUIDANCE = REPO / "guidance"
 CONFIG = REPO / "config.toml"
 
-SUPPORT = Path.home() / "Library" / "Application Support" / "prompt-revision"
+SUPPORT = Path.home() / "Library" / "Application Support" / "Bitfluent"
 TOKEN = SUPPORT / "token"
 HISTORY = SUPPORT / "history.jsonl"
 USER_CONFIG = SUPPORT / "config.toml"  # optional overrides of config.toml
-LOGS = Path.home() / "Library" / "Logs" / "prompt-revision"
+LOGS = Path.home() / "Library" / "Logs" / "Bitfluent"
 
 
 def ensure_dirs() -> None:

@@ -1,4 +1,4 @@
-# prompt_revision
+# bitfluent
 
 Select a dictated prompt in the Claude or ChatGPT app (or a browser chat, or a terminal agent), press **⌃⌥⌘R**, and it's replaced in place by a rewrite that follows the official prompting guidance for the model it's going to. Nothing is sent: you read the rewrite in the text box, then press Enter yourself.
 
@@ -21,15 +21,15 @@ A pill above the text box shows the target ("Rewriting for Claude Opus 5.5… 3s
 ## Setup
 
 1. Install prompting-guides and run its `install`.
-2. `uv sync && .venv/bin/prompt-revision install-agent` starts the service as a LaunchAgent.
+2. `uv sync && .venv/bin/bitfluent install-agent` starts the service as a LaunchAgent.
 3. Copy `hammerspoon/init.lua` to `~/.hammerspoon/init.lua` and point its `package.path` at this folder. Grant Hammerspoon Accessibility and Screen Recording, then quit and reopen it. Allow Automation the first time you rewrite in a browser.
 4. Optional OCR fallback: `helpers/ocr/build.sh`.
 
-Try it without the hotkey: `.venv/bin/prompt-revision rewrite --target anthropic draft.txt`.
+Try it without the hotkey: `.venv/bin/bitfluent rewrite --target anthropic draft.txt`.
 
 ## Settings
 
-`config.toml` holds the rewriter per lab (default: Gemini 4 Neon at `low`), the guidance selection, the port and the cache TTL. Override any of it in `~/Library/Application Support/prompt-revision/config.toml`. History of originals and rewrites is kept locally in `~/Library/Application Support/prompt-revision/history.jsonl`.
+`config.toml` holds the rewriter per lab (default: Gemini 4 Neon at `low`), the guidance selection, the port and the cache TTL. Override any of it in `~/Library/Application Support/Bitfluent/config.toml`. History of originals and rewrites is kept locally in `~/Library/Application Support/Bitfluent/history.jsonl`.
 
 ## Status
 

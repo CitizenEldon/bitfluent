@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-    name: "prompt-revision-ocr",
+    name: "bitfluent-ocr",
     platforms: [.macOS(.v27)],
     targets: [
-        .executableTarget(name: "prompt-revision-ocr", path: "Sources/prompt-revision-ocr")
+        .executableTarget(name: "bitfluent-ocr", path: "Sources/bitfluent-ocr")
     ]
 )

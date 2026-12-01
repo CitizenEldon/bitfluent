@@ -14,7 +14,7 @@ from .backends.base import BackendError
 from .engine import Engine
 from .targets import Surface
 
-log = logging.getLogger("prompt_revision")
+log = logging.getLogger("bitfluent")
 MAX_BODY = 2_000_000
 
 
@@ -40,7 +40,7 @@ def setup_logging() -> None:
 class Handler(BaseHTTPRequestHandler):
     engine: Engine
     token: str
-    server_version = f"prompt-revision/{__version__}"
+    server_version = f"bitfluent/{__version__}"
 
     def log_message(self, fmt, *args):  # route http.server's access log to our logger
         log.debug("%s %s", self.address_string(), fmt % args)
