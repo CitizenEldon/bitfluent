@@ -30,6 +30,22 @@ nonisolated enum Keychain {
         return nil
     }
 
+    /// Providers with a stored key, from the items' attributes only: reading no secret means macOS
+    /// shows no prompt, so this works while the engine still waits for its keys.
+    static func stored() -> Set<String> {
+        var found = Set<String>()
+        for dataProtection in [true, false] {
+            var q = query(nil, dataProtection: dataProtection)
+            q[kSecReturnAttributes] = true
+            q[kSecMatchLimit] = kSecMatchLimitAll
+            var items: CFTypeRef?
+            if SecItemCopyMatching(q as CFDictionary, &items) == errSecSuccess, let list = items as? [[String: Any]] {
+                for item in list { if let account = item[kSecAttrAccount as String] as? String { found.insert(account) } }
+            }
+        }
+        return found
+    }
+
     /// Every stored key. Read only to hand the keys to the engine as it starts.
     static func all() -> [String: String] {
         var keys: [String: String] = [:]

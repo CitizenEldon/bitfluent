@@ -226,7 +226,7 @@ private struct KeyPage: View {
                 .foregroundStyle(Color.brandInk).padding(.top, 8)
             }
         }
-        .onAppear { ready = !engine.providersWithKeys.isEmpty }
+        .onAppear { ready = !engine.providersWithKeys.isEmpty || !Keychain.stored().isEmpty }
         .onChange(of: engine.providersWithKeys) { _, keys in ready = !keys.isEmpty }
         .onChange(of: provider) { saved = false }
         .task(id: key + provider) {

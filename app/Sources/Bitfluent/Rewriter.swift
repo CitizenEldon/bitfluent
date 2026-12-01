@@ -79,6 +79,10 @@ final class Rewriter {
     func rewrite(force: Bool = false) {
         if pendingChoice != nil { return choose(firstChoice) }  // the rewrite shortcut accepts the first model
         guard !busy else { return }
+        if engine.waitingForKeys {
+            return show(.init(icon: .warning, text: "Waiting for Keychain access. Answer the macOS prompt, then try again."),
+                        at: place(for: nil), for: 4)
+        }
         if let tryIt, NSApp.isActive || force {
             return run { await self.rewriteTryIt(tryIt) }
         }
@@ -86,10 +90,7 @@ final class Rewriter {
             let hint = "Click in the app with your prompt, then press \(HotkeyAction.rewrite.shortcut.display)"
             return show(.init(icon: .warning, text: hint), at: place(for: nil), for: 3)
         }
-        if engine.waitingForKeys {
-            return show(.init(icon: .warning, text: "Waiting for Keychain access. Answer the macOS prompt, then try again."),
-                        at: place(for: nil), for: 4)
-        }
+
         guard AXIsProcessTrusted() else {
             let action = CapsuleContent.Action(title: "Open Settings") { Permissions.openAccessibilitySettings() }
             return show(.init(icon: .warning, text: "Bitfluent needs Accessibility access", actions: [action]), at: Place(), for: 6)
