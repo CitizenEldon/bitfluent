@@ -342,6 +342,13 @@ enum Replace {
         } else {
             await Clipboard.paste(text)
         }
-        return element.value?.settled == written.settled ? .pasted : .failed
+        // Some apps (Antigravity) update the value a moment after a paste, or normalise it.
+        for _ in 0..<10 {
+            if let now = element.value?.settled, now == written.settled || (!text.isEmpty && now.contains(text.settled)) {
+                return .pasted
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return .failed
     }
 }
