@@ -109,6 +109,7 @@ final class Hotkeys {
                     event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                     MemoryLayout<EventHotKeyID>.size, nil, &id)
                 let number = id.id
+                Log.app.info("shortcut \(number) pressed")
                 MainActor.assumeIsolated { Hotkeys.shared.handlers[number]?() }
                 return noErr
             }, 1, &spec, nil, nil)
