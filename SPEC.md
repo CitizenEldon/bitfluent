@@ -1,4 +1,4 @@
-# bitfluent — version 1 design
+# Bitfluent — design
 
 Decided with the user on 2026-11-14. Research behind it: model lineups, API docs and pricing as published that day.
 
@@ -22,10 +22,8 @@ The user dictates into a prompt field (mostly the Claude and ChatGPT desktop app
 ```
 src/bitfluent/    Python package (uv): service, CLI, engine, backends, targets, guidance
 prompts/rewrite_core.md rewriter instructions (template)
-guidance/manifest.toml  official source pages per lab and model
-guidance/cache/         fetched pages + metadata (Git-ignored)
-hammerspoon/            hotkey, capture, detection, context, indicator, paste
-helpers/ocr/            Swift CLI: capture a window, run Vision text recognition
+guidance/neutral.md     guidance for apps with no known lab
+app/                    the Mac app (Swift) and the scripts that build it with the embedded engine
 launchd/                LaunchAgent template for the service
 eval/                   model comparison harness (data, runs, reports Git-ignored)
 ```
@@ -115,33 +113,11 @@ Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-h
 
 **Default rewriter:** Gemini 4 Neon at `low` thinking for every target lab (user chose Neon on 2026-11-30 to replace Argon, whose price doubles after that date; `low` because higher levels gave no visibly better rewrites on 8 dictations and were much slower). Before that: Gemini 4 Argon at medium (user decision 2026-11-15, after the answer-based comparison in `eval/reports/2026-11-14-answers/`, where Argon's rewrites got the best answers). Set per target lab in `config.toml`. Earlier routing: same-lab defaults, then the prompt-level comparison's per-lab picks (Opus 5.5, Argon, Terra).
 
-### 6. Hammerspoon front end
-- Install with `brew install --cask hammerspoon`. The user grants Accessibility, plus Screen Recording for OCR and Automation for reading browser URLs.
-- **Hotkeys** (configurable): ⌃⌥⌘R rewrites the selection; ⌃⌥⌘Z restores the last original.
-- **Capture:**
-  - Save the whole pasteboard, send ⌘C, and wait for `changeCount` to change (up to about 300 ms).
-  - If nothing was copied, show "Select text first".
-- **Detection:**
-  - Use the frontmost app's bundle ID.
-  - In browsers, read the current tab's URL with AppleScript.
-  - In terminals, find the agent CLI running on the front tab's TTY (`ps -t`).
-- **Context, Accessibility first:**
-  - For Electron apps, set `AXManualAccessibility` on the app element.
-  - Collect the last few turns of text, up to about 6,000 characters and excluding the composer.
-  - Read the model picker's label.
-  - If the Accessibility tree is empty, fall back to the OCR helper.
-- **Indicator:** an `hs.canvas` pill, such as "Rewriting for Claude Opus 5.5…", then a brief done or error state.
-- **Paste:**
-  - Before pasting, check that the same app and focused element are still in front. If not, cancel and keep the result for ⌃⌥⌘Z-style recovery.
-  - Then write the rewrite to the pasteboard, send ⌘V, and restore the saved pasteboard.
-  - Never send Enter.
-- **Terminals:** pasting over a selection doesn't work in terminal agents. Clear the input line first (⌃U), or document Claude Code's ⌃G external-editor route.
-- **Timeouts:** show progress; time out at about 90 s for large models.
-
-### 7. OCR helper
-- A Swift command-line tool. It captures the frontmost window of a given process ID with ScreenCaptureKit and runs Vision text recognition (accurate mode). It prints text in reading order.
-- Build it with the system toolchain (`/usr/bin/swift` is present) into `bin/`.
-- Screen Recording permission is granted to the responsible process (Hammerspoon).
+### 6. Detection and context (front end)
+- **Detection:** the frontmost app's bundle ID; in browsers, the current tab's URL (the window's `AXDocument`, else AppleScript); in terminals, the agent CLI running on the front tab's TTY (`ps -t`).
+- **Context, Accessibility first:** for Electron apps, set `AXManualAccessibility` on the app element. Collect the last few turns of text, up to about 6,000 characters, excluding the composer. Read the model picker's label; where an app draws the label without exposing it (ChatGPT's model button), recognise the button's own frame with on-device OCR. If the Accessibility tree is empty, OCR the window.
+- **ChatGPT's Work mode** (Codex) is recognised by the composer's "Work with ChatGPT" title.
+- **Terminals:** pasting over a selection doesn't work in terminal agents; clear the input line first (⌃U).
 
 ### 8. Model comparison (eval)
 **Data**
@@ -173,7 +149,7 @@ Every candidate gets the same rewrite core and target guidance, at medium effort
 **Budget:** about $10–15 per full run, approved. Stop and ask before exceeding $20.
 
 ### 9. Mac app (`app/`, Bitfluent.app)
-The native front end replaces Hammerspoon (§6) and the OCR helper (§7). Design: `design/round-3/` (`feedback.html` capsule and menu, `window.html` History, Stats and Settings, `first-run.html`); decisions are listed on its `index.html`.
+The native front end; it does what §6 describes, with OCR in process. Design: `design/round-3/` (`feedback.html` capsule and menu, `window.html` History, Stats and Settings, `first-run.html`); decisions are listed on its `index.html`.
 
 - **Shape:** Swift 6, SwiftUI with AppKit where needed, macOS 27, a menu-bar extra (`LSUIElement`; Dock icon only while the window is open). Swift package in `app/`, built into a bundle by `app/build.sh` with Xcode's toolchain (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`).
 - **Engine:** the app starts the Python engine as a child process (`bitfluent serve --app`) and talks to it over the API in §10. In the bundle the engine is `Contents/Resources/engine/bin/python3 -I -m bitfluent`, a relocatable CPython 3.13 with this package, `prompting-guides` and their dependencies installed. In development, `BITFLUENT_ENGINE` names the command instead (for example `~/Developer/bitfluent/.venv/bin/bitfluent`).
@@ -209,20 +185,9 @@ The native front end replaces Hammerspoon (§6) and the OCR helper (§7). Design
 
 The pack is `~/.agents/skills/prompting-guides` when it exists (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and updates while it runs (hourly signal check, daily full refresh). The custom provider is any OpenAI-compatible Chat Completions endpoint.
 
-## Later (not version 1)
+## Later
+- A Developer ID (paid Apple Developer account) to notarize the app: removes the Gatekeeper "Open Anyway" step and the Keychain prompt after each update. Until then the app is signed with a self-signed identity kept on the maintainer's Mac.
+- Test and tune the hotkey in browsers and terminals; picker-label reading for the newer labs' web chats.
 - Integrations: dictation-app scripts or commands, PopClip extension, Raycast script command, an MCP server that returns guidance and rewrites text.
-- Picker-label reading for the newer labs' web chats, and their documented default models once published.
-
-### Packaging and desktop app (requirements; design is a future task)
-- Installable by other people: one download, no repo checkout, no Python setup by hand. Keys entered in the app and kept in the macOS Keychain (the 1Password CLI stays an option).
-- Settings window:
-  - which target models and labs the rewriter covers, and which rewriter model and effort to use per lab;
-  - a list of the apps, terminals and web chats where rewriting has been tested, with the date and result;
-  - user-defined shortcut keys for rewrite, restore and paste-last;
-  - start at login.
-- Hammerspoon: today a required dependency. Either name it clearly in setup with an install link, or replace it with a self-contained menu-bar app (Accessibility, global hotkeys and pasteboard are all available to a native app). Low priority unless it's easy.
-- The guidance library ships separately; the app asks for it, or offers to install it, on first run.
-
-### Future tasks
 - Point to public benchmarks to help choose effort levels per model.
-- A better rewriter comparison than the November runs: more dictations, answer-based judging, every current candidate, environment-specific targets (chat, Codex, Claude Code, Antigravity).
+- A better rewriter comparison than the November runs: more prompts, answer-based judging, every current candidate, environment-specific targets (chat, Codex, Claude Code, Antigravity).

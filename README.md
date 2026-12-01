@@ -1,38 +1,55 @@
-# bitfluent
+# Bitfluent
 
-Select a dictated prompt in the Claude or ChatGPT app (or a browser chat, or a terminal agent), press **⌃⌥⌘R**, and it's replaced in place by a rewrite that follows the official prompting guidance for the model it's going to. Nothing is sent: you read the rewrite in the text box, then press Enter yourself.
+A Mac menu-bar app that rewrites a prompt in place for the AI model it's going to. Type or dictate into the ChatGPT app, the Claude app or Antigravity, press **⌃⌥⌘R**, and your text is replaced by a rewrite that follows that lab's official prompting guide. It keeps your meaning, facts and hedges, and never presses Send: you read the rewrite in the box, then send it yourself.
 
-| Hotkey | Action |
+| Shortcut | Action |
 |---|---|
-| ⌃⌥⌘R | Rewrite the selection for the detected model |
-| ⌃⌥⌘Z | Put the last original back (selects the text box's contents, then pastes) |
-| ⌃⌥⌘V | Paste the last rewrite (when focus changed before it arrived) |
+| ⌃⌥⌘R | Rewrite the text in the box (or the selection) |
+| ⌃⌥⌘Z | Put the original back |
+| ⌃⌥⌘V | Paste the last rewrite |
 
-A pill above the text box shows the target ("Rewriting for Claude Opus 5.5… 3s"), then done or the error. On any error your text stays unchanged.
+Shortcuts can be changed in Settings › Shortcuts.
 
-**How it works:** Hammerspoon reads the selection, the app (and browser URL or terminal agent), the model picker's label and the recent conversation (Accessibility; OCR if the app exposes nothing), and calls a local service. The service (`127.0.0.1`, bearer token) sends the draft with the lab's unabridged guidance pages (from the separate prompting-guides pack, `~/.agents/skills/prompting-guides`) to the configured rewriter, using API keys it reads from 1Password at start. Design: `SPEC.md`.
+A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten · Undo". When Bitfluent can't read which model the app is set to, it asks first: Return takes its best guess, number keys pick another, Esc cancels. History, Stats and Settings live in one window, opened from the menu bar.
 
-## Requirements
+## Install
 
-- macOS with [Hammerspoon](https://www.hammerspoon.org) (`brew install --cask hammerspoon`) and [uv](https://docs.astral.sh/uv/).
-- API keys for the labs you want as rewriters, stored in 1Password and read with the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`). Set the `op://` references in `config.toml`. Keys stay in the service's memory, never in files or the environment.
-- The guidance pack from [prompting-guides](https://github.com/CitizenEldon/prompting-guides), installed at `~/.agents/skills/prompting-guides`.
+1. Download `Bitfluent-<version>.zip` from [Releases](https://github.com/CitizenEldon/bitfluent/releases), check it against the `.sha256` file if you like (`shasum -a 256 -c Bitfluent-<version>.zip.sha256`), unzip it and move **Bitfluent** to Applications.
+2. Open it. Bitfluent isn't notarized by Apple, so macOS blocks the first launch: open **System Settings › Privacy & Security**, scroll to the message about Bitfluent and click **Open Anyway**, then confirm.
+3. The first-run window walks you through the rest:
+   - **Accessibility** (required): reads the text box, the model picker and recent messages, and replaces your text.
+   - **Screen Recording** (optional): reads the window with on-device text recognition when an app exposes no text.
+   - **An API key** for at least one rewriter: Google (default rewriter, Gemini 4 Neon), OpenAI or Anthropic, or any OpenAI-compatible endpoint. Keys are kept in your Keychain and used only for rewriting.
+   - **The guidance library**: about 170 official prompting pages from 12 labs, downloaded to your Mac in under a minute and kept up to date.
+4. Try the practice rewrite on the last page.
 
-## Setup
+Requires macOS 27 on Apple silicon.
 
-1. Install prompting-guides and run its `install`.
-2. `uv sync && .venv/bin/bitfluent install-agent` starts the service as a LaunchAgent.
-3. Copy `hammerspoon/init.lua` to `~/.hammerspoon/init.lua` and point its `package.path` at this folder. Grant Hammerspoon Accessibility and Screen Recording, then quit and reopen it. Allow Automation the first time you rewrite in a browser.
-4. Optional OCR fallback: `helpers/ocr/build.sh`.
+**Keychain prompt after updates.** Because Bitfluent is signed without an Apple Developer ID, macOS asks once after each update whether Bitfluent may use its saved keys. Choose **Always Allow**. A Developer ID would remove this prompt and the Gatekeeper step above.
 
-Try it without the hotkey: `.venv/bin/bitfluent rewrite --target anthropic draft.txt`.
+## What it sends where
 
-## Settings
+Your prompt, a few recent messages from the same window (for context) and the lab's guidance pages go to the rewriter you chose, through that provider's API with your key. Nothing goes anywhere else. History stays on your Mac (`~/Library/Application Support/Bitfluent/`).
 
-`config.toml` holds the rewriter per lab (default: Gemini 4 Neon at `low`), the guidance selection, the port and the cache TTL. Override any of it in `~/Library/Application Support/Bitfluent/config.toml`. History of originals and rewrites is kept locally in `~/Library/Application Support/Bitfluent/history.jsonl`.
+## Tested
 
-## Status
+| Where | Result |
+|---|---|
+| ChatGPT app, Chat | Rewrite, undo, paste last, and Send sends the rewritten text |
+| ChatGPT app, Work | Rewrite in place |
+| Antigravity | Rewrite (pasted over your text) |
+| Claude app | Rewrites through the engine; the hotkey path is not yet re-tested in this version |
+| Browsers, terminals | Not tested |
 
-Personal project, version 1. The hotkey is verified in the ChatGPT and Claude desktop apps, and rewrites through the service are verified for the Claude app, ChatGPT, Gemini web, Antigravity, Claude Code and grok.com. Browsers and the other terminals are untested. `SPEC.md` has the design, the evaluation method and the plans for a desktop app. The `eval/` scripts compare rewriter models on your own dictations; their data and reports stay local and are Git-ignored.
+## Build from source
 
-MIT licence.
+Needs Xcode 27, [uv](https://docs.astral.sh/uv/) and a checkout of [prompting-guides](https://github.com/CitizenEldon/prompting-guides) next to this one.
+
+```bash
+app/engine.sh                                   # the Python engine the app embeds
+ENGINE_DIR=$PWD/app/build/engine app/build.sh   # app/build/Bitfluent.app (ad hoc; SIGN_IDENTITY to sign)
+```
+
+The engine is also a command-line tool: `uv sync`, then `.venv/bin/bitfluent rewrite --target anthropic:"Opus 5.5" draft.txt` through a local service (`bitfluent install-agent`, which reads keys with the 1Password CLI from the `op://` references under `[keys]` in `config.toml`). `SPEC.md` has the design and the app's engine API; `eval/` compares rewriter models on your own prompts (its data stays local).
+
+MIT licence. The prompting guides belong to their labs: this repository holds only code, and each install downloads the pages for its own use.
