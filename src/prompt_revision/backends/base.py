@@ -17,7 +17,18 @@ class Completion:
 
 
 class BackendError(Exception):
-    pass
+    """A failed call. `retryable` marks timeouts, dropped connections, rate limits and 5xx errors."""
+
+    def __init__(self, message: str, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
+
+
+RETRYABLE_STATUS = {408, 409, 429}
+
+
+def retryable_status(code: int | None) -> bool:
+    return bool(code) and (code in RETRYABLE_STATUS or code >= 500)
 
 
 class Backend(Protocol):

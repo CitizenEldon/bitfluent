@@ -5,8 +5,9 @@ import time
 from typing import Any
 
 from google import genai
+from google.genai import errors as genai_errors
 
-from .base import BackendError, Completion
+from .base import BackendError, Completion, retryable_status
 
 
 class GeminiBackend:
@@ -41,8 +42,13 @@ class GeminiBackend:
         start = time.monotonic()
         try:
             it = self.client.interactions.create(timeout=timeout, **kwargs)
-        except Exception as exc:  # google-genai raises several error types; report them uniformly
-            raise BackendError(f"Gemini error: {exc}") from exc
+        except genai_errors.APIError as exc:
+            raise BackendError(f"Gemini error: {exc}", retryable_status(exc.code)) from exc
+        except Exception as exc:  # google-genai raises several other error types; report them uniformly
+            code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+            transient = any(w in type(exc).__name__ for w in ("Timeout", "Connect", "Protocol"))
+            raise BackendError(f"Gemini error: {exc}", transient or retryable_status(
+                code if isinstance(code, int) else None)) from exc
         latency = int((time.monotonic() - start) * 1000)
         u = it.usage
         total_in = getattr(u, "total_input_tokens", 0) or 0

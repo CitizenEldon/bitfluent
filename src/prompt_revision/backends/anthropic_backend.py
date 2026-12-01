@@ -5,7 +5,7 @@ from typing import Any
 
 import anthropic
 
-from .base import BackendError, Completion
+from .base import BackendError, Completion, retryable_status
 
 # Opus 5.5 and Sonnet 5.5 can decline on safety classifiers; let the API retry on its
 # default fallback model inside the same call. Haiku 5.5 has no server-side fallback.
@@ -18,7 +18,7 @@ class AnthropicBackend:
 
     def __init__(self, api_key: str, cache_ttl: str = "1h"):
         # Explicit key: never read from the environment.
-        self.client = anthropic.Anthropic(api_key=api_key, max_retries=2)
+        self.client = anthropic.Anthropic(api_key=api_key, max_retries=0)
         self.cache_ttl = cache_ttl
 
     def complete(
@@ -55,9 +55,9 @@ class AnthropicBackend:
             else:
                 resp = client.messages.create(**kwargs)
         except anthropic.APIStatusError as exc:
-            raise BackendError(f"Anthropic {exc.status_code}: {exc.message}") from exc
+            raise BackendError(f"Anthropic {exc.status_code}: {exc.message}", retryable_status(exc.status_code)) from exc
         except anthropic.APIConnectionError as exc:
-            raise BackendError(f"Anthropic connection error: {exc}") from exc
+            raise BackendError(f"Anthropic connection error: {exc}", retryable=True) from exc
         latency = int((time.monotonic() - start) * 1000)
 
         if resp.stop_reason == "refusal":

@@ -85,11 +85,19 @@ class Engine:
         if backend is None:
             raise BackendError(f"no API key loaded for {provider}")
         extra = {"cache_ttl": cache_ttl} if cache_ttl and provider == "anthropic" else {}
-        return backend.complete(
-            model=model, system=system, user=user, effort=effort, cache_key=cache_key,
-            json_schema=json_schema, max_output_tokens=max_output_tokens,
-            timeout=timeout or float(self.cfg["service"]["timeout_s"]), **extra,
-        )
+        retries = int(self.cfg["service"].get("retries", 1))
+        for attempt in range(retries + 1):
+            try:
+                return backend.complete(
+                    model=model, system=system, user=user, effort=effort, cache_key=cache_key,
+                    json_schema=json_schema, max_output_tokens=max_output_tokens,
+                    timeout=timeout or float(self.cfg["service"]["timeout_s"]), **extra,
+                )
+            except BackendError as exc:
+                if not exc.retryable or attempt == retries:
+                    raise
+                log.warning("retrying %s after: %s", model, exc)
+        raise AssertionError("unreachable")
 
     def cache_ttl(self, model: str, override: str = "") -> str:
         provider = config_mod.provider_for(model)

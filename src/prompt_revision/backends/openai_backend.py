@@ -6,7 +6,7 @@ from typing import Any
 
 import openai
 
-from .base import BackendError, Completion
+from .base import BackendError, Completion, retryable_status
 
 CACHE_TTL = "30m"
 
@@ -15,7 +15,7 @@ class OpenAIBackend:
     provider = "openai"
 
     def __init__(self, api_key: str):
-        self.client = openai.OpenAI(api_key=api_key, max_retries=2)
+        self.client = openai.OpenAI(api_key=api_key, max_retries=0)
 
     def complete(
         self,
@@ -55,9 +55,9 @@ class OpenAIBackend:
                 max_output_tokens=max_output_tokens,
             )
         except openai.APIStatusError as exc:
-            raise BackendError(f"OpenAI {exc.status_code}: {exc.message}") from exc
+            raise BackendError(f"OpenAI {exc.status_code}: {exc.message}", retryable_status(exc.status_code)) from exc
         except openai.APIConnectionError as exc:
-            raise BackendError(f"OpenAI connection error: {exc}") from exc
+            raise BackendError(f"OpenAI connection error: {exc}", retryable=True) from exc
         latency = int((time.monotonic() - start) * 1000)
         if resp.status == "incomplete":
             reason = getattr(resp.incomplete_details, "reason", "unknown")
