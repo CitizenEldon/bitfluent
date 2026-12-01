@@ -134,7 +134,7 @@ nonisolated enum Access {
         var pickerFrame: CGRect?
         let deadline = Date().addingTimeInterval(budget)
         let skipped: Set = ["AXScrollBar", "AXMenuBar", "AXToolbar"]
-        let buttons: Set = ["AXButton", "AXPopUpButton", "AXMenuButton"]
+        let buttons: Set = ["AXButton", "AXPopUpButton", "AXMenuButton", "AXComboBox"]  // Grok Build's model menu is a combo box
 
         func visit(_ el: AX, _ depth: Int) {
             guard nodes < 6000, total < maxChars, Date() < deadline else { return }

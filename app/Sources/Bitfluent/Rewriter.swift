@@ -237,6 +237,7 @@ final class Rewriter {
         // Esc stops the rewrite, only while it runs (like the model question's keys).
         Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })])
         defer { Hotkeys.shared.clear("busy") }
+        requestID = ""  // until this rewrite's request exists, Esc has no history row to flag
         capsulePlace = nil
         guard let capture = await capture(app) else {
             if Task.isCancelled { return }

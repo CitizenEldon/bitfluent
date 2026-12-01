@@ -127,12 +127,19 @@ enum TerminalInput {
             else { continue }
             let from = text.index(found.lowerBound, offsetBy: -min(30, text.distance(from: text.startIndex, to: found.lowerBound)))
             let to = text.index(found.upperBound, offsetBy: min(30, text.distance(from: found.upperBound, to: text.endIndex)))
-            let label = String(text[from..<to]).trimmingCharacters(in: .whitespaces)
+            let label = tidy(String(text[from..<to]))
             Log.app.info("terminal model: \(label, privacy: .public)")
             return label
         }
         Log.app.info("terminal model: \(modeLine.map { "unknown, \($0)" } ?? "none on screen", privacy: .public)")
-        return modeLine
+        return modeLine.map(tidy)
+    }
+
+    /// A status line without its box-drawing and bar characters ("─╯", "[░░░░]").
+    private static func tidy(_ line: String) -> String {
+        let kept = String(String.UnicodeScalarView(line.unicodeScalars.filter { !(0x2500...0x259F).contains($0.value) }))
+        let words = kept.replacingOccurrences(of: "[]", with: "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return words.trimmingCharacters(in: CharacterSet(charactersIn: " ·-|"))
     }
 
     /// Model ids as agents print them ("claude-opus-5-5", "gpt-6.2-sol", "grok-4.7").
