@@ -8,7 +8,7 @@ from google import genai
 
 TEXT_OPENAI = re.compile(r"^(gpt-|o\d)")
 SKIP_OPENAI = re.compile(r"image|audio|realtime|tts|transcribe|embedding|moderation|search|dall-e|whisper")
-SKIP_GOOGLE = re.compile(r"embedding|image|tts|live|audio|veo|imagen|aqa")
+SKIP_GOOGLE = re.compile(r"embedding|image|banana|tts|live|audio|veo|imagen|aqa|robotics|computer-use")
 PROVIDERS = {"google": "Google", "openai": "OpenAI", "anthropic": "Anthropic", "custom": "Custom"}
 
 

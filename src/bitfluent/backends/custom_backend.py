@@ -19,8 +19,9 @@ class CustomBackend:
                  timeout: float = 90) -> Completion:
         start = time.monotonic()
         try:
+            # No output limit: servers disagree on max_tokens vs max_completion_tokens, and rewrites are short.
             resp = self.client.with_options(timeout=timeout).chat.completions.create(
-                model=model, max_tokens=max_output_tokens,
+                model=model,
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             )
         except openai.APIStatusError as exc:

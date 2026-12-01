@@ -180,7 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             changes = {}
             if "rewriters" in body:  # each lab's choice is written whole, so a model without levels has no effort
                 changes["rewriter"] = {lab: {"model": rw.get("model", ""), "effort": rw.get("effort") or ""}
-                                       for lab, rw in body["rewriters"].items() if rw}
+                                       if rw else None  # null removes an exception
+                                       for lab, rw in body["rewriters"].items()}
             if "history_keep_days" in body:
                 changes["history"] = {"keep_days": int(body["history_keep_days"] or 0)}
             if "guides_auto_update" in body:

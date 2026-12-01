@@ -121,6 +121,8 @@ OPENAI_LABELS = [
     (r"gpt-?6\s*(astra|pro)|\b6 pro\b", "gpt-6-astra"), (r"gpt-?6\s*sol", "gpt-6-sol"),
     (r"\bluna\b", "gpt-6-luna"), (r"\bastra\b", "gpt-6.2-astra"), (r"\bterra\b", "gpt-6.1-terra"),
     (r"\bsol\b", "gpt-6.2-sol"), (r"\blatest\b", "@chatgpt-latest"), (r"gpt-?6", "gpt-6-sol"),
+    # The newer picker can show only the level ("Extra High"): that is "Latest" at that level.
+    (r"\b(instant|extra high)\b", "@chatgpt-latest"),
 ]
 GOOGLE_LABELS = [
     (r"hydrogen", "gemini-4-hydrogen"), (r"argon", "gemini-4-argon"), (r"\bneon\b", "gemini-4-neon"),

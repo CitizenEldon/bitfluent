@@ -1,11 +1,14 @@
 """Filesystem locations used by the service, CLI and front end."""
 
 import os
+import sys
 from pathlib import Path
 
-# DATA holds config.toml, prompts/ and guidance/: the repository, or a folder the Mac app ships.
+# DATA holds config.toml, prompts/ and guidance/: the repository, or share/bitfluent in the engine the
+# Mac app embeds (app/engine.sh).
 REPO = Path(__file__).resolve().parents[2]
-DATA = Path(os.environ.get("BITFLUENT_DATA", REPO))
+DATA = Path(os.environ.get("BITFLUENT_DATA") or (
+    REPO if (REPO / "config.toml").exists() else Path(sys.prefix) / "share" / "bitfluent"))
 PROMPTS = DATA / "prompts"
 GUIDANCE = DATA / "guidance"
 CONFIG = DATA / "config.toml"
