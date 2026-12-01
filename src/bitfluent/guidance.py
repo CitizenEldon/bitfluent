@@ -15,8 +15,10 @@ from . import paths
 from .targets import MODEL_NAMES, Target
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
-# Kinds a rewrite of a typed prompt can use; effort, image, video and audio pages are left out.
+# Kinds a rewrite of a typed prompt can use; effort, video and audio pages are left out, and image
+# pages are used only for image models (FLUX).
 REWRITE_KINDS = {"general", "model", "chat-app", "agent-env"}
+IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image pages are the guidance
 
 
 class Pack:
@@ -53,7 +55,8 @@ class Pack:
         core = set(self.core.get(target.lab, []))
         out = []
         for p in self.index.get("pages", []):
-            if p["lab"] != target.lab or p["kind"] not in REWRITE_KINDS:
+            kinds = REWRITE_KINDS | ({"image"} if target.lab in IMAGE_LABS else set())
+            if p["lab"] != target.lab or p["kind"] not in kinds:
                 continue
             if any(rx.search(p["slug"]) for rx in self.exclude):
                 continue

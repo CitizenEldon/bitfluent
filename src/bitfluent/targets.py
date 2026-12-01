@@ -43,6 +43,8 @@ MODEL_NAMES = {
     "grok-4.7": "Grok 4.7", "muse-wonder": "Muse Wonder", "muse-spark": "Muse Spark 1.3",
     "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "glm-5.3": "GLM-5.3", "glm-5.4": "GLM-5.4",
     "deepseek-flash": "DeepSeek V4.1 Flash", "MiniMax-M3.1-Flash": "MiniMax M3.1 Flash",
+    "flux-3-image": "FLUX 3 Image", "flux-2-max": "FLUX.2 [max]", "flux-2-pro": "FLUX.2 [pro]",
+    "flux-2-flex": "FLUX.2 [flex]", "flux-2-klein": "FLUX.2 [klein]", "flux-kontext": "FLUX.1 Kontext",
 }
 
 # Default target when no picker label is readable: by surface tag first, then by lab.
@@ -62,6 +64,7 @@ DEFAULT_BY_LAB = {
     # Consumer chat sites whose default model isn't documented: the lab's general guidance only.
     "xai": ("Grok", ""), "meta": ("Meta AI", ""), "qwen": ("Qwen", ""), "moonshot": ("Kimi", ""),
     "zai": ("GLM", ""), "deepseek": ("DeepSeek", ""), "minimax": ("MiniMax", ""),
+    "bfl": ("FLUX", ""),  # image models: rewrites use prompts/rewrite_image.md
     "other": ("an AI assistant", ""),
 }
 DEFAULT_MODEL = DEFAULT_BY_LAB  # kept for callers of the old name
@@ -85,6 +88,9 @@ HOSTS = {
     "grok.com": ("xai", "grok.com in a web browser", "chat"),
     "meta.ai": ("meta", "meta.ai in a web browser", "chat"),
     "chat.qwen.ai": ("qwen", "Qwen Chat in a web browser", "chat"),
+    # Black Forest Labs' playgrounds (the Dev Playground lives on the dashboard): image generation.
+    "dashboard.bfl.ai": ("bfl", "the FLUX Playground in a web browser, which generates images", "flux-playground"),
+    "playground.bfl.ai": ("bfl", "the FLUX Playground in a web browser, which generates images", "flux-playground"),
     "kimi.com": ("moonshot", "Kimi in a web browser", "chat"),
     "chat.z.ai": ("zai", "Z.ai Chat in a web browser", "chat"),
     "chat.deepseek.com": ("deepseek", "DeepSeek Chat in a web browser", "chat"),
@@ -98,6 +104,9 @@ TERMINAL_AGENTS = {
     "gemini": ("google", f"the Gemini CLI in a terminal ({AGENT})", "gemini-cli"),
     "grok": ("xai", f"Grok Build in a terminal ({AGENT})", "grok-build"),
     "muse": ("meta", f"Muse Code in a terminal ({AGENT})", "muse-code"),
+    "qwen": ("qwen", f"Qwen Code in a terminal ({AGENT})", "qwen-code"),
+    # OpenCode runs models from any provider; its configured model decides the lab.
+    "opencode": ("other", f"OpenCode in a terminal ({AGENT})", "opencode"),
 }
 APP_MODES = {
     ("com.openai.codex", "codex"): (f"Codex in the ChatGPT desktop app ({AGENT})", "codex"),
@@ -137,6 +146,8 @@ LABELS = {
     "zai": [(r"glm-?5\.4", "glm-5.4"), (r"glm-?5\.3", "glm-5.3")],
     "deepseek": [(r"v4\.1|flash", "deepseek-flash")],
     "minimax": [(r"m3\.1", "MiniMax-M3.1-Flash")],
+    "bfl": [(r"flux\s*3", "flux-3-image"), (r"\bmax\b", "flux-2-max"), (r"\bpro\b", "flux-2-pro"),
+            (r"\bflex\b", "flux-2-flex"), (r"klein", "flux-2-klein"), (r"kontext", "flux-kontext")],
 }
 
 
@@ -149,6 +160,11 @@ def configured_model(tag: str) -> str:
             return m.group(1) if m else ""
         if tag == "claude-code":
             return json.loads((home / ".claude" / "settings.json").read_text()).get("model", "")
+        if tag == "qwen-code":
+            model = json.loads((home / ".qwen" / "settings.json").read_text()).get("model", "")
+            return model.get("name", "") if isinstance(model, dict) else model
+        if tag == "opencode":  # "provider/model"
+            return json.loads((home / ".config" / "opencode" / "opencode.json").read_text()).get("model", "")
     except (OSError, ValueError):
         return ""
     return ""
@@ -221,6 +237,9 @@ def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> 
     if picked:
         return _target(lab, picked, desc, tag, "label")
     configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
+    if tag == "opencode" and "/" in configured:  # OpenCode: "anthropic/claude-opus-5-5" picks the lab too
+        provider, configured = configured.split("/", 1)
+        lab = {"anthropic": "anthropic", "openai": "openai", "google": "google", "xai": "xai"}.get(provider, lab)
     if configured and configured in MODEL_NAMES:
         return _target(lab, configured, desc, tag, "configured")
     if tag in DEFAULT_BY_TAG:

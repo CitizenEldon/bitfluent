@@ -63,6 +63,8 @@ meta = ["choose-a-model"]
 qwen = ["prompt-engineering-guide"]
 moonshot = ["prompt-best-practice"]
 zai = ["prompt-engineering-general-zh"]
+# FLUX image prompts: BFL's text-to-image guides (editing, video and API pages are left out).
+bfl = ["prompting_summary", "prompting_unified_basics", "prompting-unified-building", "prompting-unified-style", "prompting-unified-reference"]
 
 # Starred rewriter models per provider in the app's model menu (Settings › Rewriter).
 [suggested]

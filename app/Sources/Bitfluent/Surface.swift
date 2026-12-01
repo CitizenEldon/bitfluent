@@ -22,7 +22,17 @@ nonisolated enum SurfaceDetector {
         "net.kovidgoyal.kitty": .other,
         "com.github.wez.wezterm": .other,
     ]
-    static let agents: Set = ["claude", "codex", "agy", "gemini", "grok", "muse"]
+    static let agents: Set = ["claude", "codex", "agy", "gemini", "grok", "muse", "opencode", "qwen"]
+
+    /// The agent a process command line runs: its program's name, or for a script run by an
+    /// interpreter (`node /opt/homebrew/bin/qwen`), the script's name.
+    static func agentName(_ commandLine: Substring) -> String? {
+        let words = commandLine.split(separator: " ").prefix(2).map { String($0.split(separator: "/").last ?? "") }
+        guard let program = words.first else { return nil }
+        if agents.contains(program) { return program }
+        if ["node", "bun", "python3", "python", "deno"].contains(program), words.count > 1, agents.contains(words[1]) { return words[1] }
+        return nil
+    }
 
     static func detect(bundleID: String, name: String, pid: pid_t, window: AX?, composer: AX?) async -> Surface {
         var surface = Surface(bundleId: bundleID, appName: name)
@@ -78,10 +88,8 @@ nonisolated enum SurfaceDetector {
 
     private static func agent(onTTY tty: String?) async -> String? {
         guard let tty, !tty.isEmpty else { return nil }
-        let out = await run("/bin/ps", ["-t", tty.replacingOccurrences(of: "/dev/", with: ""), "-o", "comm="])
-        return (out ?? "").split(separator: "\n").lazy
-            .compactMap { $0.split(separator: "/").last.map { $0.trimmingCharacters(in: .whitespaces) } }
-            .first(where: agents.contains)
+        let out = await run("/bin/ps", ["-t", tty.replacingOccurrences(of: "/dev/", with: ""), "-o", "args="])
+        return (out ?? "").split(separator: "\n").lazy.compactMap { agentName($0.drop { $0 == " " }) }.first
     }
 
     private static func agent(_ terminal: Terminal, pid: pid_t, window: AX?) async -> String? {
@@ -97,17 +105,17 @@ nonisolated enum SurfaceDetector {
         if let named = agents.sorted().first(where: title.contains) { return named }
         var children: [String: [String]] = [:]
         var names: [String: String] = [:]
-        for line in (await run("/bin/ps", ["-A", "-o", "ppid=,pid=,comm="]) ?? "").split(separator: "\n") {
+        for line in (await run("/bin/ps", ["-A", "-o", "ppid=,pid=,args="]) ?? "").split(separator: "\n") {
             let fields = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
             guard fields.count == 3 else { continue }
             children[String(fields[0]), default: []].append(String(fields[1]))
-            names[String(fields[1])] = fields[2].split(separator: "/").last.map { $0.trimmingCharacters(in: .whitespaces) }
+            names[String(fields[1])] = agentName(fields[2])
         }
         var seen: Set<String> = []
         func walk(_ pid: String, _ depth: Int) {
             guard depth <= 6 else { return }
             for child in children[pid] ?? [] {
-                if let name = names[child], agents.contains(name) { seen.insert(name) }
+                if let name = names[child] { seen.insert(name) }
                 walk(child, depth + 1)
             }
         }
