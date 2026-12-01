@@ -39,9 +39,21 @@ class Guides:
         self.state, self.error, self.labs = "idle", "", {}
         self._thread: threading.Thread | None = None
 
-    def status(self) -> dict:
+    def status(self, index: dict | None = None) -> dict:
         with self._lock:
             labs = [dict(v) for v in self.labs.values()]
+        if not labs and index:  # idle: what the pack holds, per lab, with its newest change
+            names = {lab["id"]: lab["name"] for lab in index.get("labs", []) if isinstance(lab, dict)}
+            per: dict[str, dict] = {}
+            for page in index.get("pages", []):
+                row = per.setdefault(page["lab"], {"lab": page["lab"], "name": names.get(page["lab"], page["lab"]),
+                                                   "done": 0, "total": 0, "failed": 0, "last_changed": ""})
+                row["done"] += 1
+                row["total"] += 1
+                row["failed"] += 1 if page.get("stale") else 0
+                row["last_changed"] = max(row["last_changed"], page.get("fetched_at", ""))
+            labs = list(per.values())
+        with self._lock:
             return {"state": self.state, "error": self.error, "labs": labs, "path": str(pack_path()),
                     "managed_by": "app" if app_owned() else "prompting-guides"}
 
@@ -94,11 +106,11 @@ class Guides:
             with self._lock:
                 self.state, self.error = "failed", str(exc)[:300]
 
-    def keep_current(self) -> None:
+    def keep_current(self, enabled=lambda: True) -> None:
         """Hourly pass for the app-owned pack (core.watch decides between signals and a full refresh)."""
         def loop():
             while True:
                 time.sleep(CHECK_EVERY_S)
-                if app_owned() and (APP_PACK / "index.json").exists():
+                if enabled() and app_owned() and (APP_PACK / "index.json").exists():
                     self.start(full=False)
         threading.Thread(target=loop, daemon=True).start()

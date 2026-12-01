@@ -46,4 +46,6 @@ def model_info(pack_models: list[dict], model_id: str) -> dict:
         if m["id"] == model_id or model_id in m.get("aliases", []):
             return {"id": model_id, "name": m["name"], "efforts": m.get("efforts", []),
                     "default_effort": m.get("default_effort", "")}
-    return {"id": model_id, "name": model_id, "efforts": [], "default_effort": ""}
+    from .targets import MODEL_NAMES
+
+    return {"id": model_id, "name": MODEL_NAMES.get(model_id, model_id), "efforts": [], "default_effort": ""}

@@ -55,6 +55,30 @@ def page(limit: int = 50, before: str = "") -> list[dict]:
     return entries[:limit]
 
 
+def prune(keep_days: int) -> None:
+    """Drop entries older than keep_days (0 keeps everything). Rewrites the files only when needed."""
+    if keep_days <= 0:
+        return
+    cutoff = datetime.now(UTC) - timedelta(days=keep_days)
+    for f in _files():
+        if not f.exists():
+            continue
+        lines = f.read_text().splitlines()
+        kept = []
+        for line in lines:
+            try:
+                if datetime.fromisoformat(json.loads(line)["time"]) < cutoff:
+                    continue
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                pass
+            kept.append(line)
+        if len(kept) != len(lines):
+            if kept:
+                f.write_text("\n".join(kept) + "\n")
+            else:
+                f.unlink()
+
+
 def clear() -> None:
     for f in _files():
         f.unlink(missing_ok=True)

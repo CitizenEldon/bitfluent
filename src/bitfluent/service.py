@@ -88,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "version": __version__,
                 "backends": sorted(self.engine.backends),
+                "providers": sorted(self.engine.backends),
                 "rewriters": self.engine.cfg["rewriter"],
                 "pack": pack,
             })
@@ -103,7 +104,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/v1/models":
             return self._send(200, self._models(q.get("provider", "")))
         if url.path == "/v1/guides/status":
-            return self._send(200, {"ok": True, **self.guides.status(), **(self._pack_info() or {})})
+            info = self._pack_info()
+            return self._send(200, {"ok": True, **self.guides.status(self.engine.pack.index if info else None),
+                                    **(info or {})})
         return self._send(404, {"ok": False, "error": "not found"})
 
     def _pack_info(self) -> dict | None:
@@ -116,7 +119,9 @@ class Handler(BaseHTTPRequestHandler):
     def _settings(self) -> dict:
         cfg = self.engine.cfg
         return {"ok": True, "rewriters": cfg["rewriter"], "custom_provider": cfg.get("custom_provider") or None,
-                "providers": sorted(self.engine.backends)}
+                "providers": sorted(self.engine.backends),
+                "history_keep_days": int(cfg.get("history", {}).get("keep_days", 0)),
+                "guides_auto_update": bool(cfg.get("guidance", {}).get("auto_update", True))}
 
     def _models(self, provider: str) -> dict:
         if provider not in providers.PROVIDERS:
@@ -173,8 +178,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if path == "/v1/settings":
             changes = {}
-            if "rewriters" in body:
-                changes["rewriter"] = body["rewriters"]
+            if "rewriters" in body:  # each lab's choice is written whole, so a model without levels has no effort
+                changes["rewriter"] = {lab: {"model": rw.get("model", ""), "effort": rw.get("effort") or ""}
+                                       for lab, rw in body["rewriters"].items() if rw}
+            if "history_keep_days" in body:
+                changes["history"] = {"keep_days": int(body["history_keep_days"] or 0)}
+            if "guides_auto_update" in body:
+                changes["guidance"] = {"auto_update": bool(body["guides_auto_update"])}
             if "custom_provider" in body:
                 changes["custom_provider"] = body["custom_provider"]
                 if body["custom_provider"] is None:  # a removed provider leaves no rewriter pointing at it
@@ -274,8 +284,9 @@ def serve(app: bool = False) -> None:
     log.info("app engine starting, version %s, keys: %s", __version__, engine.set_keys(keys))
     threading.Thread(target=warm, daemon=True).start()
     if guides.app_owned():
-        Handler.guides.keep_current()
+        Handler.guides.keep_current(lambda: bool(engine.cfg.get("guidance", {}).get("auto_update", True)))
     for _ in sys.stdin:  # the app may send nothing more; EOF means it quit
         pass
     log.info("app closed the engine's stdin; exiting")
     httpd.shutdown()
+    os._exit(0)  # don't wait for a guides download in progress

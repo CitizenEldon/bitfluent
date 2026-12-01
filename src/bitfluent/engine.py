@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import threading
 import time
 import uuid
@@ -38,6 +39,26 @@ def _make_backend(provider: str, key: str, cfg: dict) -> Backend:
 
         return CustomBackend(key, (cfg.get("custom_provider") or {}).get("base_url", ""))
     raise ValueError(provider)
+
+
+def error_kind(exc: Exception) -> str:
+    """A short kind the app can word: no_key, bad_key, rate_limit, timeout, connection, refused, rejected, other."""
+    msg = str(exc)
+    if "no API key loaded" in msg:
+        return "no_key"
+    if re.search(r"\b(401|403)\b|API key not valid|invalid.{0,20}api.?key|Incorrect API key|PERMISSION_DENIED|UNAUTHENTICATED", msg, re.I):
+        return "bad_key"
+    if re.search(r"\b429\b|rate.?limit|RESOURCE_EXHAUSTED|quota|402|credit", msg, re.I):
+        return "rate_limit"
+    if re.search(r"timed? ?out|timeout", msg, re.I):
+        return "timeout"
+    if "connection error" in msg.lower():
+        return "connection"
+    if "declined" in msg or "refusal" in msg:
+        return "refused"
+    if isinstance(exc, prompt.RewriteRejected):
+        return "rejected"
+    return "other"
 
 
 class Engine:
@@ -189,7 +210,7 @@ class Engine:
             built = prompt.build(target, self.guidance_for(target), text, context, core_template)
             comp = self.complete(
                 model=rw["model"], system=built.system, user=built.user,
-                effort=rw.get("effort", "medium"), cache_key=built.cache_key, cache_ttl=cache_ttl,
+                effort=rw.get("effort") or "medium", cache_key=built.cache_key, cache_ttl=cache_ttl,
             )
             result["rewriter"]["served_by"] = comp.model
             result["usage"] = comp.usage
@@ -200,6 +221,11 @@ class Engine:
             result["ok"] = True
         except (prompt.RewriteRejected, BackendError, RuntimeError) as exc:
             result["error"] = str(exc)
+            result["error_kind"] = error_kind(exc)
+            try:
+                result["provider"] = config_mod.provider_for(rw["model"], self.cfg)
+            except ValueError:
+                pass
         except Exception as exc:  # noqa: BLE001 - never crash the service on one request
             log.exception("rewrite failed")
             result["error"] = f"{type(exc).__name__}: {exc}"
@@ -245,6 +271,7 @@ class Engine:
             with h.open("a") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
             h.chmod(0o600)
+        history.prune(int(self.cfg.get("history", {}).get("keep_days", 0)))
 
     @staticmethod
     def last(n: int = 1) -> list[dict]:
