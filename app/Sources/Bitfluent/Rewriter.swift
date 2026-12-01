@@ -336,7 +336,15 @@ final class Rewriter {
             return show(.init(icon: .error, text: message, actions: [open]), at: spot, for: 10)
         }
         let again = CapsuleContent.Action(title: "Retry") { retry() }
-        show(.init(icon: .error, text: "\(message.sentence) Your text is unchanged.", actions: [again]), at: spot, for: 10)
+        let short: String = switch kind {
+        case "timeout": "The rewriter took too long."
+        case "rate_limit": "The rewriter is busy or out of credit."
+        case "connection": "Couldn't reach the rewriter."
+        case "refused": "The rewriter declined this text."
+        case "rejected", "other": "The rewrite failed."
+        default: message.count <= 90 ? message.sentence : "The rewrite failed."
+        }
+        show(.init(icon: .error, text: "\(short) Your text is unchanged.", actions: [again]), at: spot, for: 10)
     }
 
     private func couldNotReplace(_ finished: Finished, at spot: Place) {
@@ -455,7 +463,9 @@ final class Rewriter {
         show(busyContent(started: started), at: spot())
         do {
             let reply = try await engine.rewrite(request)
-            guard reply.ok, let rewrite = reply.rewrite else { throw EngineError(message: reply.error ?? "The rewrite failed") }
+            guard reply.ok, let rewrite = reply.rewrite else {
+                return fail(reply.error ?? "The rewrite failed", kind: reply.errorKind, provider: reply.provider, at: spot()) { self.rewrite() }
+            }
             guard page.text() == original else { return capsule.hide() }
             page.setText(rewrite)
             last = Finished(capture: nil, original: original, rewrite: rewrite, request: request)

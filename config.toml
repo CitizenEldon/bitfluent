@@ -4,9 +4,10 @@
 [service]
 host = "127.0.0.1"
 port = 47613
-# Per attempt. Neon low takes 4.5-16 s; stalled calls used to hang until a 90 s limit, so give up
-# at 30 s and retry once (timeouts, dropped connections, rate limits and 5xx errors only).
-timeout_s = 30
+# Per attempt. Neon low takes 4.5-16 s for most targets and 17-26 s for Claude targets (the largest
+# guidance); stalled calls used to hang until a 90 s limit, so give up at 45 s and retry once
+# (timeouts, dropped connections, rate limits and 5xx errors only).
+timeout_s = 45
 retries = 1
 
 # API keys: 1Password secret references, read once by the service with the 1Password CLI into its
