@@ -37,9 +37,11 @@ Your prompt, a few recent messages from the same window (for context) and the la
 |---|---|
 | ChatGPT app, Chat | Rewrite, undo, paste last, and Send sends the rewritten text |
 | ChatGPT app, Work | Rewrite in place |
-| Antigravity | Rewrite (pasted over your text) |
-| Claude app | Rewrites through the engine; the hotkey path is not yet re-tested in this version |
-| Browsers, terminals | Not tested |
+| Antigravity | Rewrite (pasted over your text), Esc stops it |
+| Claude app | Rewrite, undo, Esc or the bubble's X stops it |
+| Grok Build, Grok Bot | Rewrite and undo |
+| Terminal agents in Ghostty: Claude Code, Codex, Antigravity CLI, Grok, Muse, OpenCode, Hermes | Rewrite with nothing selected, undo, paste last, Esc stops it; the model is read from the agent's screen |
+| Browsers, Qwen Code, other terminals | Not tested |
 
 ## Build from source
 
