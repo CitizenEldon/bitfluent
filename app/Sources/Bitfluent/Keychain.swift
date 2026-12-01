@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// API keys: generic passwords, service "Bitfluent", account = provider id, this device only.
-enum Keychain {
+nonisolated enum Keychain {
     static let service = "Bitfluent"
     static let providers = ["google", "openai", "anthropic", "custom"]
 

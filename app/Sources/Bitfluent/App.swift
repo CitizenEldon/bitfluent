@@ -296,6 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                 styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
+            window.isOpaque = true
+            window.backgroundColor = .windowBackgroundColor
             window.title = "Welcome to Bitfluent"
             let content = NSHostingController(
                 rootView: FirstRunView(engine: engine, rewriter: rewriter, start: firstRunStart) { [weak self] in

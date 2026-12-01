@@ -256,6 +256,8 @@ nonisolated enum ModelNames {
 final class Engine {
     private(set) var port: Int?
     private(set) var failure: String?
+    /// True while the keys are being read: macOS may be showing a Keychain prompt.
+    private(set) var waitingForKeys = false
     private(set) var health: Health?
     private(set) var stats = StatsReply()
     private(set) var settings = EngineSettings()
@@ -356,8 +358,15 @@ final class Engine {
         }
         process = p
         stdin = input.fileHandleForWriting
-        let keys = try? JSONSerialization.data(withJSONObject: Keychain.all())
-        try? stdin?.write(contentsOf: (keys ?? Data("{}".utf8)) + Data("\n".utf8))
+        // Off the main thread: a Keychain prompt blocks the read until it's answered, and the app
+        // (hotkeys, windows) must keep working meanwhile.
+        waitingForKeys = true
+        let handle = input.fileHandleForWriting
+        Task.detached {
+            let keys = (try? JSONSerialization.data(withJSONObject: Keychain.all())) ?? Data("{}".utf8)
+            try? handle.write(contentsOf: keys + Data("\n".utf8))
+            await MainActor.run { self.waitingForKeys = false }
+        }
     }
 
     private func listening(on port: Int?, process p: Process) {
