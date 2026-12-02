@@ -120,7 +120,7 @@ Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-h
 
 ### 6. Detection and context (front end)
 - **Detection:** the frontmost app's bundle ID; in browsers, the current tab's URL (the window's `AXDocument`, else AppleScript); in terminals, the agent CLI running on the front tab's TTY (`ps -t`).
-- **Context, Accessibility first:** for Electron apps, set `AXManualAccessibility` on the app element. Collect the last few turns of text, up to about 6,000 characters, excluding the composer. Read the model picker's label; where an app draws the label without exposing it (ChatGPT's model button), recognise the button's own frame with on-device OCR. If the Accessibility tree is empty, OCR the window.
+- **Context, Accessibility first:** for Electron apps, set `AXManualAccessibility` on the app element. Collect the last few turns of text, up to about 6,000 characters, excluding the composer. Read the model picker's label (a button whose text names a model; usage meters, which show a percentage, are skipped); where an app draws the label without exposing it (ChatGPT's model button), recognise the button's own frame with on-device OCR. If the Accessibility tree is empty, OCR the window.
 - **ChatGPT's Work mode** (Codex) is recognised by the composer's "Work with ChatGPT" title.
 - **Terminals:** pasting over a selection doesn't work in terminal agents; clear the input line first (⌃U).
 
@@ -167,8 +167,8 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 - **Replace:** write the whole `AXValue` of the captured element (text before the selection + rewrite + text after), whether or not the app is still frontmost, then read it back. If the read-back differs, show "Couldn't replace your prompt in <app>" and keep the rewrite for ⌃⌥⌘V. If the element's text changed between capture and the result, don't write: show "You edited the text while it was being rewritten, so it wasn't replaced". Never press Enter.
 - **Window:** History (basic list, and a table with a Rewrite column, Original optional, totals in a status bar), Stats (today and last 30 days: count, cost, average time), Settings (General, Rewriter, Apps, Shortcuts, API Keys, Guidance), as drawn.
 - **First run:** welcome, Accessibility and Screen Recording, one API key (checked with the provider), guidance install with a bar per lab, a trial rewrite that also teaches the shortcuts.
-- **Menu-bar menu:** About Bitfluent (the standard About panel: "Version 0.1.7 (107)", copyright), then History, Settings…, Quit. Anything that needs the user (a taken shortcut, a rejected key, missing Accessibility) adds a line and an orange dot on the icon.
-- **Version numbers:** `CFBundleShortVersionString` is the release (0.1.7); `CFBundleVersion` is a build number derived from it that only goes up (major × 10000 + minor × 100 + patch = 107).
+- **Menu-bar menu:** About Bitfluent (the standard About panel: "Version 0.1.7 (108)", copyright), then History, Settings…, Quit. Anything that needs the user (a taken shortcut, a rejected key, missing Accessibility) adds a line and an orange dot on the icon.
+- **Version numbers:** `CFBundleShortVersionString` is the release (0.1.7); `CFBundleVersion` is a build number that only goes up, one more for each release build (0.1.7 is 108).
 - **Start at login:** `SMAppService.mainApp`.
 - **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
 

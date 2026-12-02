@@ -11,6 +11,23 @@ enum Main {
             do { try Mark.writeIconset(to: URL(fileURLWithPath: arguments[flag + 1])) } catch { exit(1) }
             exit(0)
         }
+        // Diagnostics: the model label the reader takes from an app's front window (reads only).
+        // open -n -W --stdout /path/out.txt -a Bitfluent --args --read-picker com.anthropic.claudefordesktop
+        if let flag = arguments.firstIndex(of: "--read-picker"), arguments.count > flag + 1,
+            let target = NSRunningApplication.runningApplications(withBundleIdentifier: arguments[flag + 1]).first {
+            Access.enableElectron(target)
+            let window = Access.focusedWindow(of: target)
+            let composer = AX.app(target.processIdentifier).element(kAXFocusedUIElementAttribute)
+            let context = Access.readContext(window: window, composer: composer)
+            print("window: \(window?.string(kAXTitleAttribute) ?? "none")")
+            print("label: \(context.label ?? "none")")
+            print("pickerFrame: \(context.pickerFrame.map { "\($0)" } ?? "none")")
+            exit(0)
+        }
+        if let flag = arguments.firstIndex(of: "--picker-label"), arguments.count > flag + 1 {
+            print("label: \(Access.pickerLabel(arguments[flag + 1]) ?? "none (rejected)")")
+            exit(0)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
