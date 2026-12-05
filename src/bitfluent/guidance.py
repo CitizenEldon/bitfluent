@@ -2,16 +2,15 @@
 
 The pack (default ~/.agents/skills/prompting-guides, maintained by the separate prompting-guides
 tool) holds the labs' pages verbatim plus index.json. This module only reads it: it picks the pages
-for a target and wraps them, unabridged, for the rewrite prompt. Labs without pages fall back to
-guidance/neutral.md.
+for a target and wraps them, unabridged, for the rewrite prompt. A target whose lab publishes no
+guidance gets none: the rewrite instructions are used alone and the gap is recorded.
 """
 
 import json
 import re
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import paths
 from .targets import MODEL_NAMES, Target
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
@@ -56,10 +55,10 @@ class Pack:
         out = []
         for p in self.index.get("pages", []):
             kinds = REWRITE_KINDS | ({"image"} if target.lab in IMAGE_LABS else set())
-            if p["lab"] != target.lab or p["kind"] not in kinds:
+            if p["lab"] != target.lab or any(rx.search(p["slug"]) for rx in self.exclude):
                 continue
-            if any(rx.search(p["slug"]) for rx in self.exclude):
-                continue
+            if p["slug"] not in core and p["kind"] not in kinds:
+                continue  # a page listed in `core` is used whatever its kind
             model_match = bool(target.model_key) and target.model_key in p["models"]
             surface_match = bool(target.surface_tag) and target.surface_tag in p["surfaces"]
             if p["slug"] in core:
@@ -84,18 +83,30 @@ def apply_aliases(target: Target, pack: Pack) -> Target:
     return replace(target, model_key=model_id, model=MODEL_NAMES.get(model_id, model_id))
 
 
-def assemble(target: Target, pack: Pack) -> str:
+@dataclass
+class Guidance:
+    text: str  # the pages for the rewrite prompt; "" when there are none
+    sources: list[str] = field(default_factory=list)  # the pack files used
+    gap: str = ""  # why guidance is missing or incomplete; "" when it is complete
+
+
+def assemble(target: Target, pack: Pack) -> Guidance:
     """Concatenate the target's pages, unabridged, each in a <document> wrapper."""
-    docs = []
+    docs, sources, missing = [], [], []
     for page in pack.pages_for(target):
         path = pack.root / page["file"]
         if not path.exists():
+            missing.append(page["file"])
             continue
+        sources.append(page["file"])
         docs.append(f'<document title="{page["title"]}" source="{page["url"]}">\n{path.read_text().strip()}\n</document>')
-    if not docs:
-        neutral = paths.GUIDANCE / "neutral.md"
-        docs.append(f'<document title="Lab-neutral prompting guidance" source="bitfluent">\n{neutral.read_text().strip()}\n</document>')
-    return "\n\n".join(docs)
+    if missing:
+        gap = f"guidance pack incomplete: {', '.join(missing)} not installed"
+    elif not docs:
+        gap = f"no official prompting guidance for {target.lab or 'this app'}"
+    else:
+        gap = ""
+    return Guidance("\n\n".join(docs), sources, gap)
 
 
 def from_config(cfg: dict) -> Pack:

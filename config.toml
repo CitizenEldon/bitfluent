@@ -41,7 +41,8 @@ cache_ttl = "1h"  # "5m" or "1h"; 1h suits bursty use (SPEC §5)
 # Guidance comes from the prompting-guides pack (verbatim lab pages, kept current by its own watcher).
 # Per target the rewriter uses: the `core` pages of the target's lab, pages specific to the target
 # model, and pages for the surface it's typed into (ChatGPT, Codex, Claude Code, Antigravity, ...).
-# Effort, image, video and audio pages are never used for rewrites. Labs with no pages get neutral.md.
+# Effort, image, video and audio pages are used only when listed in `core`. A lab with no pages gets
+# no guidance: the rewrite instructions are used alone and the rewrite's record names the gap.
 [guidance]
 pack = "~/.agents/skills/prompting-guides"
 # Left out of rewrites (still in the skill): API migration checklists, and pages about setting up

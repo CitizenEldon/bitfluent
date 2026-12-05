@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Build the engine that Bitfluent.app embeds (SPEC §9): a relocatable CPython 3.13 from uv's
 # python-build-standalone, with bitfluent, prompting-guides and their dependencies installed, plus the
-# data both read (config.toml, prompts/, guidance/; manifest.toml, skill/).
+# data both read (config.toml, prompts/; manifest.toml, skill/).
 # Output: app/build/engine/. Needs uv and a prompting-guides checkout (PROMPTING_GUIDES_SRC, default
 # ../prompting-guides next to this repository, else the GitHub repository).
 set -euo pipefail
@@ -27,7 +27,7 @@ find $out -type d \( -name __pycache__ -o -name tests -o -name test \) -prune -e
 find $out/bin \( -type f -o -type l \) \( -name '*-config' -o ! -name 'python3*' \) -delete
 
 mkdir -p $out/share/bitfluent $out/share/prompting-guides
-cp -R $repo/config.toml $repo/prompts $repo/guidance $out/share/bitfluent/
+cp -R $repo/config.toml $repo/prompts $out/share/bitfluent/
 cp -R ${PROMPTING_GUIDES_SRC:-${repo:h}/prompting-guides}/{manifest.toml,skill} $out/share/prompting-guides/ 2>/dev/null || \
   curl -fsSL https://raw.githubusercontent.com/CitizenEldon/prompting-guides/main/manifest.toml -o $out/share/prompting-guides/manifest.toml
 

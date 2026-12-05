@@ -22,7 +22,6 @@ The user dictates into a prompt field (mostly the Claude and ChatGPT desktop app
 ```
 src/bitfluent/    Python package (uv): service, CLI, engine, backends, targets, guidance
 prompts/rewrite_core.md rewriter instructions (template)
-guidance/neutral.md     guidance for apps with no known lab
 app/                    the Mac app (Swift) and the scripts that build it with the embedded engine
 launchd/                LaunchAgent template for the service
 eval/                   model comparison harness (data, runs, reports Git-ignored)
@@ -47,13 +46,13 @@ Detect the lab and the **surface** (where the prompt is typed) from the app, URL
 | Google | Gemini app, gemini.google.com, Antigravity `com.google.antigravity`, terminals `agy`, `gemini` | Auto, Hydrogen, Argon, Neon, Carbon, 3.8 Flash | Gemini app/web: "Auto", read from Google's help page (Hydrogen). Antigravity, agy, Gemini CLI: Gemini 4 Neon |
 | xAI, Meta, Qwen, Moonshot, Z.ai, DeepSeek, MiniMax | grok.com, meta.ai, chat.qwen.ai, kimi.com, chat.z.ai, chat.deepseek.com, agent.minimax.io; Grok Build app `com.todesktop.230313mzl4w4u92` (formerly Cursor), Grok Bot `com.anysphere.sand`; terminals `grok`, `muse`, `qwen`, `opencode` (its configured model decides the lab), `hermes` (the model id in its footer decides the lab). In Grok Build, Hermes and OpenCode a picker label or model id from any lab picks that lab | Grok 4.7, Muse Wonder/Spark, Qwen4, K3.1, GLM-5.3/5.4, … | The lab's general guidance only (consumer defaults aren't documented) |
 | Black Forest Labs (FLUX, image) | the FLUX Playground: dashboard.bfl.ai, playground.bfl.ai | FLUX.2 [pro], FLUX 3 … | FLUX; image targets use BFL's text-to-image guides and `prompts/rewrite_image.md` |
-| Other | anything else | — | Lab-neutral guidance (`guidance/neutral.md`) |
+| Other | anything else | — | No guidance: the rewrite instructions alone |
 
 In a terminal, the model an agent shows on screen (its status lines below the input, else the three lines above) is read like a picker label and wins over the agent's config file.
 
 ### 3. Guidance
 - **Source:** the `prompting-guides` pack (`~/.agents/skills/prompting-guides`), built and kept current by the separate `~/Developer/prompting-guides` tool. The pack holds the labs' pages verbatim plus `index.json` with each page's kind, models and surfaces. The rewriter only reads it, and re-reads it when the watcher updates it. No hand distillation.
-- **Selection per target** (`config.toml` `[guidance]`): the lab's `core` pages, plus pages specific to the target model, plus pages for the target's surface. Effort, image, video and audio pages are never used, nor are those matching `exclude` (migration checklists, instruction-file and memory setup). Labs with no pages get `guidance/neutral.md`. Typical size: 80–165k characters (~20–40k tokens).
+- **Selection per target** (`config.toml` `[guidance]`): the lab's `core` pages, plus pages specific to the target model, plus pages for the target's surface. Effort, image, video and audio pages are used only when listed in `core`; pages matching `exclude` (migration checklists, instruction-file and memory setup) never are. When a lab publishes no guidance for the target, the rewriter gets the rewrite instructions alone, and the rewrite's result and history record say so (`guidance.gap`). Typical size: 80–165k characters (~20–40k tokens).
 - **Prompt layout for caching:** the stable prefix is the rewrite core plus the guidance for the target. The draft and context come after it.
 
 ### 4. Rewrite core (starting text; the eval can refine it)
@@ -85,7 +84,7 @@ Strip the tags before pasting. If the tags are missing or the output looks like 
 - Follow the skill's guidance on server-side refusal fallbacks for Opus 5.5 and Sonnet 5.5.
 
 **OpenAI, Responses API**
-- `instructions` holds the system prompt and `input` holds the draft.
+- The system prompt is the first item of `input`, a `developer` message ending in an explicit cache breakpoint; the draft follows as the `user` message. Top-level `instructions` is not used: models from GPT-6.2 on append it after `input`, where it can't be cached.
 - Also send `reasoning.effort`, `text.verbosity`, `store: false`, a stable `prompt_cache_key` per target, and `prompt_cache_options.ttl: "30m"`.
 - Remove `temperature` and `top_p` whenever effort isn't `none`. Astra and GPT-6.1 Sol don't support `none`.
 

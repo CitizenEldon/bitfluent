@@ -68,7 +68,7 @@ class Engine:
         self.backends: dict[str, Backend] = {}
         self.keys: dict[str, str] = {}  # app mode only, in memory
         self.pack = guidance.from_config(self.cfg)
-        self._guidance: dict[tuple, str] = {}
+        self._guidance: dict[tuple, guidance.Guidance] = {}
         self._lock = threading.Lock()
 
     # --- setup -------------------------------------------------------------
@@ -125,7 +125,7 @@ class Engine:
     def target_for(self, surface: Surface | None, model_label: str = "", lab: str = "") -> Target:
         return guidance.apply_aliases(resolve(surface or Surface(), model_label=model_label, lab_override=lab), self.pack)
 
-    def guidance_for(self, target: Target) -> str:
+    def guidance_for(self, target: Target) -> guidance.Guidance:
         """Assembled pages for a target; rebuilt when the pack's watcher has updated it."""
         key = (target.lab, target.model_key, target.surface_tag, self.pack.version)
         with self._lock:
@@ -239,7 +239,9 @@ class Engine:
         try:
             if not text.strip():
                 raise prompt.RewriteRejected("nothing to rewrite")
-            built = prompt.build(target, self.guidance_for(target), text, context, core_template)
+            found = self.guidance_for(target)
+            result["guidance"] = {"sources": found.sources} | ({"gap": found.gap} if found.gap else {})
+            built = prompt.build(target, found.text, text, context, core_template)
             comp = self.complete(
                 model=rw["model"], system=built.system, user=built.user,
                 effort=rw.get("effort") or "medium", cache_key=built.cache_key, cache_ttl=cache_ttl,
@@ -264,9 +266,9 @@ class Engine:
         result["latency_ms"] = int((time.monotonic() - started) * 1000)
         if log_history:
             self._log(result, surface, model_label, bool(context), request_id)
-        log.info("rewrite ok=%s target=%s/%s rewriter=%s latency=%sms cost=%s err=%s",
+        log.info("rewrite ok=%s target=%s/%s rewriter=%s latency=%sms cost=%s err=%s gap=%s",
                  result["ok"], target.lab, target.model, rw["model"], result["latency_ms"],
-                 result.get("cost_usd"), result.get("error"))
+                 result.get("cost_usd"), result.get("error"), result.get("guidance", {}).get("gap"))
         result.pop("raw", None)
         result["words"] = {"original": history.words(text), "rewrite": history.words(result.get("rewrite"))}
         return result
@@ -285,6 +287,7 @@ class Engine:
             "error": result.get("error"),
             "target": result["target"],
             "rewriter": result["rewriter"],
+            "guidance": result.get("guidance"),
             "surface": surface.__dict__ if surface else None,
             "model_label": model_label,
             "had_context": had_context,

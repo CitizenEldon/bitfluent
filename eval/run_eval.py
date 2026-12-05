@@ -315,7 +315,7 @@ def guidance_text(target: targets.Target) -> str:
     key = (target.lab, target.model_key, target.surface_tag)
     if key not in _guidance_cache:
         from bitfluent import config as _config
-        _guidance_cache[key] = guidance.assemble(target, guidance.from_config(_config.load()))  # installed pack
+        _guidance_cache[key] = guidance.assemble(target, guidance.from_config(_config.load())).text  # installed pack
     return _guidance_cache[key]
 
 
