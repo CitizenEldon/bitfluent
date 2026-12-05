@@ -73,19 +73,32 @@ def test_terminal_agent_uses_configured_model(monkeypatch):
     assert (t.model, t.surface_tag) == ("GPT-6 Astra", "codex")
 
 
-def test_aliases_and_page_selection(tmp_path):
+def test_aliases_and_file_selection(tmp_path):
     import json
     from bitfluent import guidance
-    pages = [
-        {"lab": "openai", "slug": "prompting", "title": "P", "url": "u", "kind": "general", "models": [], "surfaces": [], "file": "openai/prompting.md", "chars": 1},
-        {"lab": "openai", "slug": "using-gpt-6-2", "title": "U", "url": "u", "kind": "model", "models": ["gpt-6.2-sol"], "surfaces": [], "file": "openai/u.md", "chars": 1},
-        {"lab": "openai", "slug": "codex-only", "title": "C", "url": "u", "kind": "agent-env", "models": [], "surfaces": ["codex"], "file": "openai/c.md", "chars": 1},
-        {"lab": "openai", "slug": "image", "title": "I", "url": "u", "kind": "image", "models": [], "surfaces": [], "file": "openai/i.md", "chars": 1},
-    ]
-    (tmp_path / "index.json").write_text(json.dumps({"pages": pages, "aliases": {"chatgpt-latest": {"value": "gpt-6.2-sol"}}}))
-    pack = guidance.Pack(tmp_path, core={"openai": ["prompting"]})
+
+    def passage(text, attrs=""):
+        return f'<passage page="P" source="u"{attrs}>\n{text}\n</passage>'
+
+    files = {
+        "skill/openai/general.md": passage("general"),
+        "skill/openai/models/gpt-6.2-sol.md": passage("sol"),
+        "skill/openai/environments/codex.md": passage("codex, any model") + "\n\n" + passage("codex, astra", ' models="gpt-6.2-astra"'),
+        "skill/openai/system-prompts.md": passage("system"),
+    }
+    for key, text in files.items():
+        path = tmp_path / "views" / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# title\n\n{text}\n")
+    (tmp_path / "views" / "index.json").write_text(json.dumps({
+        "files": {key: {"parts": [key.split("/", 1)[1]]} for key in files},
+        "aliases": {"gpt62sol": "gpt-6.2-sol"}, "environments": {"codex": {"lab": "openai"}}}))
+    (tmp_path / "index.json").write_text(json.dumps({"pages": [], "aliases": {"chatgpt-latest": {"value": "gpt-6.2-sol"}}}))
+    pack = guidance.Pack(tmp_path)
     t = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex"), "Latest"), pack)
     assert (t.model_key, t.model, t.surface_tag) == ("gpt-6.2-sol", "GPT-6.2 Sol", "chatgpt")
-    assert [p["slug"] for p in pack.pages_for(t)] == ["prompting", "using-gpt-6-2"]
+    assert guidance.assemble(t, pack).sources == ["views/skill/openai/general.md", "views/skill/openai/models/gpt-6.2-sol.md"]
     codex = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex", app_mode="codex"), "GPT-6.2 Sol"), pack)
-    assert [p["slug"] for p in pack.pages_for(codex)] == ["prompting", "using-gpt-6-2", "codex-only"]
+    found = guidance.assemble(codex, pack)
+    assert found.sources[-1] == "views/skill/openai/environments/codex.md"
+    assert "codex, any model" in found.text and "codex, astra" not in found.text and not found.gap

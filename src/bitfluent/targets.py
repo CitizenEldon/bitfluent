@@ -44,7 +44,7 @@ MODEL_NAMES = {
     "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "glm-5.3": "GLM-5.3", "glm-5.4": "GLM-5.4",
     "deepseek-flash": "DeepSeek V4.1 Flash", "MiniMax-M3.1-Flash": "MiniMax M3.1 Flash",
     "flux-3-image": "FLUX 3 Image", "flux-2-max": "FLUX.2 [max]", "flux-2-pro": "FLUX.2 [pro]",
-    "flux-2-flex": "FLUX.2 [flex]", "flux-2-klein": "FLUX.2 [klein]", "flux-kontext": "FLUX.1 Kontext",
+    "flux-2-flex": "FLUX.2 [flex]", "flux-2-klein": "FLUX.2 [klein]", "flux-1-kontext": "FLUX.1 Kontext",
 }
 
 # Default target when no picker label is readable: by surface tag first, then by lab.
@@ -162,7 +162,7 @@ LABELS = {
     "deepseek": [(r"v4\.1|flash", "deepseek-flash")],
     "minimax": [(r"m3\.1", "MiniMax-M3.1-Flash")],
     "bfl": [(r"flux\s*3", "flux-3-image"), (r"\bmax\b", "flux-2-max"), (r"\bpro\b", "flux-2-pro"),
-            (r"\bflex\b", "flux-2-flex"), (r"klein", "flux-2-klein"), (r"kontext", "flux-kontext")],
+            (r"\bflex\b", "flux-2-flex"), (r"klein", "flux-2-klein"), (r"kontext", "flux-1-kontext")],
 }
 
 

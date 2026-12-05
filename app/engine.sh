@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Build the engine that Bitfluent.app embeds (SPEC §9): a relocatable CPython 3.13 from uv's
 # python-build-standalone, with bitfluent, prompting-guides and their dependencies installed, plus the
-# data both read (config.toml, prompts/; manifest.toml, skill/).
+# data both read (config.toml, prompts/; manifest.toml, skill/, seed/).
 # Output: app/build/engine/. Needs uv and a prompting-guides checkout (PROMPTING_GUIDES_SRC, default
 # ../prompting-guides next to this repository, else the GitHub repository).
 set -euo pipefail
@@ -30,6 +30,15 @@ mkdir -p $out/share/bitfluent $out/share/prompting-guides
 cp -R $repo/config.toml $repo/prompts $out/share/bitfluent/
 cp -R ${PROMPTING_GUIDES_SRC:-${repo:h}/prompting-guides}/{manifest.toml,skill} $out/share/prompting-guides/ 2>/dev/null || \
   curl -fsSL https://raw.githubusercontent.com/CitizenEldon/prompting-guides/main/manifest.toml -o $out/share/prompting-guides/manifest.toml
+
+# The decisions and classifications of the builder's own pack, if it has them: which discovered
+# pages belong, and which lines of each page apply to what. They hold addresses, ids and line
+# numbers, no page text, and let the app sort the pages it downloads without calling a model.
+pack=${PROMPTING_GUIDES_PACK:-$HOME/.agents/skills/prompting-guides}
+if [[ -f $pack/ledger.json && -d $pack/classifications ]]; then
+  mkdir -p $out/share/prompting-guides/seed
+  cp -R $pack/ledger.json $pack/classifications $out/share/prompting-guides/seed/
+fi
 
 # Bytecode now, so the signed bundle is never written to at run time (the app also passes -B).
 $out/bin/python3 -m compileall -q -j 0 $out/lib/python3.13 >/dev/null || true

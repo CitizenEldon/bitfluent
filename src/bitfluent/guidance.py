@@ -1,9 +1,11 @@
 """Official prompting guidance, read from the installed prompting-guides pack (SPEC §3).
 
 The pack (default ~/.agents/skills/prompting-guides, maintained by the separate prompting-guides
-tool) holds the labs' pages verbatim plus index.json. This module only reads it: it picks the pages
-for a target and wraps them, unabridged, for the rewrite prompt. A target whose lab publishes no
-guidance gets none: the rewrite instructions are used alone and the gap is recorded.
+tool) sorts the labs' pages into reading files: per lab, per model and per environment, each a list
+of passages in the lab's own words. This module only reads them. A target gets three files in a
+fixed order: its lab's general file, its model's file and the file of the product it is typed into.
+A target whose lab publishes no guidance gets none: the rewrite instructions are used alone and the
+gap is recorded.
 """
 
 import json
@@ -14,22 +16,21 @@ from pathlib import Path
 from .targets import MODEL_NAMES, Target
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
-# Kinds a rewrite of a typed prompt can use; effort, video and audio pages are left out, and image
-# pages are used only for image models (FLUX).
-REWRITE_KINDS = {"general", "model", "chat-app", "agent-env"}
-IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image pages are the guidance
+IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image-prompt file is the general file
+VIEW = "skill"  # the pack's reading files; the three a target gets are about wording a request
+_PASSAGE = re.compile(r"<passage ([^>]*)>\n.*?\n</passage>\n*", re.S)
+_MODELS = re.compile(r'\bmodels="([^"]*)"')
 
 
 class Pack:
-    """The installed guidance pack. Re-reads index.json when the watcher has updated it."""
+    """The installed guidance pack. Re-reads its indexes when the watcher has updated them."""
 
-    def __init__(self, root: Path | str | None = None, core: dict[str, list[str]] | None = None,
-                 exclude: list[str] | None = None):
+    def __init__(self, root: Path | str | None = None):
         self.root = Path(root).expanduser() if root else DEFAULT_PACK
-        self.core = core or {}  # lab -> slugs always included for that lab
-        self.exclude = [re.compile(rx) for rx in (exclude or [])]
         self._mtime = 0.0
         self._index: dict = {}
+        self._views_mtime = 0.0
+        self._views: dict = {}
 
     @property
     def index(self) -> dict:
@@ -43,41 +44,56 @@ class Pack:
         return self._index
 
     @property
-    def version(self) -> float:
-        _ = self.index
-        return self._mtime
+    def views(self) -> dict:
+        """The pack's list of reading files; {} for a pack written before it had any."""
+        path = self.root / "views" / "index.json"
+        try:
+            mtime = path.stat().st_mtime
+        except FileNotFoundError:
+            return {}
+        if mtime != self._views_mtime:
+            self._views, self._views_mtime = json.loads(path.read_text()), mtime
+        return self._views
 
-    def aliases(self) -> dict[str, str]:
-        return {k: v["value"] for k, v in self.index.get("aliases", {}).items()}
+    @property
+    def version(self) -> tuple[float, float]:
+        _ = self.index, self.views
+        return self._mtime, self._views_mtime
 
-    def pages_for(self, target: Target) -> list[dict]:
-        core = set(self.core.get(target.lab, []))
-        out = []
-        for p in self.index.get("pages", []):
-            kinds = REWRITE_KINDS | ({"image"} if target.lab in IMAGE_LABS else set())
-            if p["lab"] != target.lab or any(rx.search(p["slug"]) for rx in self.exclude):
-                continue
-            if p["slug"] not in core and p["kind"] not in kinds:
-                continue  # a page listed in `core` is used whatever its kind
-            model_match = bool(target.model_key) and target.model_key in p["models"]
-            surface_match = bool(target.surface_tag) and target.surface_tag in p["surfaces"]
-            if p["slug"] in core:
-                pass
-            elif p["models"] and not model_match:
-                continue
-            elif p["surfaces"] and not surface_match:
-                continue
-            elif not p["models"] and not p["surfaces"]:
-                continue  # other lab-wide pages are only used when listed in `core`
-            out.append(p)
-        return out
+    def aliases(self) -> dict[str, dict]:
+        return self.index.get("aliases", {})
+
+    def model_id(self, model_key: str) -> str:
+        """The pack's id for a model key ("claude-mythos-5-2" is filed under "claude-fable-5-2")."""
+        return self.views.get("aliases", {}).get(re.sub(r"[^a-z0-9]", "", model_key.lower()), model_key)
+
+    def files_for(self, target: Target) -> list[tuple[str, list[str]]]:
+        """(reading file, its parts as pack paths) for a target, in reading order: the lab's
+        general file (for an image lab, its image-prompt file), the model's file, and the file of
+        the environment, which belongs to the lab that runs it whatever model is used there."""
+        views = self.views
+        wanted = [f"{target.lab}/media/image.md" if target.lab in IMAGE_LABS else f"{target.lab}/general.md"]
+        if target.model_key:
+            wanted.append(f"{target.lab}/models/{self.model_id(target.model_key)}.md")
+        environment = views.get("environments", {}).get(target.surface_tag)
+        if environment:
+            wanted.append(f"{environment['lab']}/environments/{target.surface_tag}.md")
+        found = []
+        for rel in wanted:
+            entry = views.get("files", {}).get(f"{VIEW}/{rel}")
+            if entry:
+                found.append((rel, [f"views/{VIEW}/{part}" for part in entry["parts"]]))
+        return found
 
 
 def apply_aliases(target: Target, pack: Pack) -> Target:
     """Resolve "@alias" model keys (ChatGPT "Latest", Gemini "Auto") to the model the pack names."""
     if not target.model_key.startswith("@"):
         return target
-    model_id = pack.aliases().get(target.model_key[1:], "")
+    entry = pack.aliases().get(target.model_key[1:], {})
+    if entry.get("routed"):  # the product picks the model for each request: no model's file applies
+        return replace(target, model_key="", model=entry.get("description") or target.model)
+    model_id = entry.get("value", "")
     if not model_id:
         return replace(target, model_key="")
     return replace(target, model_key=model_id, model=MODEL_NAMES.get(model_id, model_id))
@@ -85,30 +101,46 @@ def apply_aliases(target: Target, pack: Pack) -> Target:
 
 @dataclass
 class Guidance:
-    text: str  # the pages for the rewrite prompt; "" when there are none
+    text: str  # the reading files for the rewrite prompt; "" when there are none
     sources: list[str] = field(default_factory=list)  # the pack files used
     gap: str = ""  # why guidance is missing or incomplete; "" when it is complete
 
 
+def for_model(text: str, model_id: str) -> str:
+    """A reading file without the passages marked for other models."""
+    def keep(match: re.Match) -> str:
+        models = _MODELS.search(match.group(1))
+        return match.group(0) if not models or model_id in models.group(1).split(",") else ""
+    return _PASSAGE.sub(keep, text)
+
+
 def assemble(target: Target, pack: Pack) -> Guidance:
-    """Concatenate the target's pages, unabridged, each in a <document> wrapper."""
-    docs, sources, missing = [], [], []
-    for page in pack.pages_for(target):
-        path = pack.root / page["file"]
-        if not path.exists():
-            missing.append(page["file"])
-            continue
-        sources.append(page["file"])
-        docs.append(f'<document title="{page["title"]}" source="{page["url"]}">\n{path.read_text().strip()}\n</document>')
+    """Concatenate the target's reading files, unabridged, in their fixed order."""
+    if not pack.views:
+        _ = pack.index  # raises when there is no pack at all
+        return Guidance("", [], f"the guidance pack at {pack.root} has no reading files; update prompting-guides")
+    texts, sources, missing = [], [], []
+    for rel, parts in pack.files_for(target):
+        for part in parts:
+            path = pack.root / part
+            if not path.exists():
+                missing.append(part)
+                continue
+            text = path.read_text().strip()
+            if target.model_key:  # with no known model, every passage stays, marked as the lab marked it
+                text = for_model(text, pack.model_id(target.model_key)).strip()
+            if "<passage " not in text:
+                continue  # every passage in this part is for another model
+            sources.append(part)
+            texts.append(text)
     if missing:
         gap = f"guidance pack incomplete: {', '.join(missing)} not installed"
-    elif not docs:
+    elif not texts:
         gap = f"no official prompting guidance for {target.lab or 'this app'}"
     else:
         gap = ""
-    return Guidance("\n\n".join(docs), sources, gap)
+    return Guidance("\n\n".join(texts), sources, gap)
 
 
 def from_config(cfg: dict) -> Pack:
-    g = cfg.get("guidance", {})
-    return Pack(g.get("pack"), g.get("core", {}), g.get("exclude", []))
+    return Pack(cfg.get("guidance", {}).get("pack"))
