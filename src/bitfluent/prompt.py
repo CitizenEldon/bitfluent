@@ -12,7 +12,7 @@ IMAGE_CORE_FILE = paths.PROMPTS / "rewrite_image.md"  # image models (FLUX)
 NO_GUIDANCE = "No guidance is supplied for this target. Follow only the instructions below."
 _REWRITE = re.compile(r"<rewrite>(.*?)</rewrite>", re.S)
 _ANSWER_OPENERS = re.compile(
-    r"^(sure|certainly|of course|absolutely|great question|here'?s|here is|i'?d be happy|i can help)\b",
+    r"^(sure|certainly|of course|absolutely|great question|i'?d be happy|i can help)\b",
     re.I,
 )
 
