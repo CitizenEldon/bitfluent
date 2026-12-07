@@ -90,7 +90,7 @@ PLACES = {
     "hermes": "Hermes",
 }
 # Surfaces that run models from several labs: a picker label or model id from any lab decides it.
-MULTI_LAB = {"grok-build", "hermes", "opencode"}
+MULTI_LAB = {"antigravity", "grok-build", "hermes", "opencode"}
 
 HOSTS = {
     "claude.ai": ("anthropic", "claude.ai in a web browser", "claude-app"),
