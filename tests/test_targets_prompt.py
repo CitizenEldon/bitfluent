@@ -81,10 +81,9 @@ def test_aliases_and_file_selection(tmp_path):
         return f'<passage page="P" source="u"{attrs}>\n{text}\n</passage>'
 
     files = {
-        "skill/openai/general.md": passage("general"),
-        "skill/openai/models/gpt-6.2-sol.md": passage("sol"),
-        "skill/openai/environments/codex.md": passage("codex, any model") + "\n\n" + passage("codex, astra", ' models="gpt-6.2-astra"'),
-        "skill/openai/system-prompts.md": passage("system"),
+        "rewrite/openai/general.md": passage("general"),
+        "rewrite/openai/models/gpt-6.2-sol.md": passage("sol"),
+        "rewrite/openai/environments/codex.md": passage("codex, any model") + "\n\n" + passage("codex, astra", ' models="gpt-6.2-astra"'),
     }
     for key, text in files.items():
         path = tmp_path / "views" / key
@@ -97,8 +96,8 @@ def test_aliases_and_file_selection(tmp_path):
     pack = guidance.Pack(tmp_path)
     t = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex"), "Latest"), pack)
     assert (t.model_key, t.model, t.surface_tag) == ("gpt-6.2-sol", "GPT-6.2 Sol", "chatgpt")
-    assert guidance.assemble(t, pack).sources == ["views/skill/openai/general.md", "views/skill/openai/models/gpt-6.2-sol.md"]
+    assert guidance.assemble(t, pack).sources == ["views/rewrite/openai/general.md", "views/rewrite/openai/models/gpt-6.2-sol.md"]
     codex = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex", app_mode="codex"), "GPT-6.2 Sol"), pack)
     found = guidance.assemble(codex, pack)
-    assert found.sources[-1] == "views/skill/openai/environments/codex.md"
+    assert found.sources[-1] == "views/rewrite/openai/environments/codex.md"
     assert "codex, any model" in found.text and "codex, astra" not in found.text and not found.gap

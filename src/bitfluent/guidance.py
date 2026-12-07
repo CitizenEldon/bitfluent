@@ -1,11 +1,12 @@
 """Official prompting guidance, read from the installed prompting-guides pack (SPEC §3).
 
 The pack (default ~/.agents/skills/prompting-guides, maintained by the separate prompting-guides
-tool) sorts the labs' pages into reading files: per lab, per model and per environment, each a list
-of passages in the lab's own words. This module only reads them. A target gets three files in a
-fixed order: its lab's general file, its model's file and the file of the product it is typed into.
-A target whose lab publishes no guidance gets none: the rewrite instructions are used alone and the
-gap is recorded.
+tool) keeps, under views/rewrite/, the passages of the labs' pages that bear on wording a typed
+request, in the lab's own words: a file per lab, per model and per environment. This module only
+reads them. A target gets three files in a fixed order: its lab's general file, its model's file
+and the file of the product it is typed into. When the pack holds no such passage for a target, the
+rewrite instructions are used alone and the gap is recorded. A pack without views/rewrite/ is an
+error: it was written by an older prompting-guides.
 """
 
 import json
@@ -17,7 +18,7 @@ from .targets import MODEL_NAMES, Target
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
 IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image-prompt file is the general file
-VIEW = "skill"  # the pack's reading files; the three a target gets are about wording a request
+VIEW = "rewrite"  # the pack's reading files for rewriting a typed request
 _PASSAGE = re.compile(r"<passage ([^>]*)>\n.*?\n</passage>\n*", re.S)
 _MODELS = re.compile(r'\bmodels="([^"]*)"')
 
@@ -116,9 +117,9 @@ def for_model(text: str, model_id: str) -> str:
 
 def assemble(target: Target, pack: Pack) -> Guidance:
     """Concatenate the target's reading files, unabridged, in their fixed order."""
-    if not pack.views:
-        _ = pack.index  # raises when there is no pack at all
-        return Guidance("", [], f"the guidance pack at {pack.root} has no reading files; update prompting-guides")
+    _ = pack.index  # raises when there is no pack at all
+    if not any(name.startswith(f"{VIEW}/") for name in pack.views.get("files", {})):
+        raise RuntimeError(f"the guidance pack at {pack.root} has no views/{VIEW} files; update prompting-guides")
     texts, sources, missing = [], [], []
     for rel, parts in pack.files_for(target):
         for part in parts:
@@ -134,11 +135,8 @@ def assemble(target: Target, pack: Pack) -> Guidance:
             sources.append(part)
             texts.append(text)
     if missing:
-        gap = f"guidance pack incomplete: {', '.join(missing)} not installed"
-    elif not texts:
-        gap = f"no official prompting guidance for {target.lab or 'this app'}"
-    else:
-        gap = ""
+        raise RuntimeError(f"guidance pack incomplete: {', '.join(missing)} not installed")
+    gap = "" if texts else f"the guidance pack holds no rewrite guidance for {target.lab or 'this app'}"
     return Guidance("\n\n".join(texts), sources, gap)
 
 

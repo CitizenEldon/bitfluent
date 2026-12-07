@@ -38,11 +38,12 @@ effort = "low"
 [anthropic]
 cache_ttl = "1h"  # "5m" or "1h"; 1h suits bursty use (SPEC §5)
 
-# Guidance comes from the prompting-guides pack, which sorts the labs' pages into reading files of
-# verbatim passages and keeps them current. Per target the rewriter reads three of them, in this
-# order: the lab's general file, the target model's file and the file of the product the prompt is
-# typed into (ChatGPT, Codex, Claude Code, Antigravity, ...). A lab with no guidance gets none: the
-# rewrite instructions are used alone and the rewrite's record names the gap.
+# Guidance comes from the prompting-guides pack, which keeps the passages of the labs' pages that bear
+# on wording a typed request (views/rewrite/), verbatim and current. Per target the rewriter reads
+# three files, in this order: the lab's general file, the target model's file and the file of the
+# product the prompt is typed into (ChatGPT, Codex, Claude Code, Antigravity, ...). When the pack
+# holds nothing for a target, the rewrite instructions are used alone and the rewrite's record
+# names the gap.
 [guidance]
 pack = "~/.agents/skills/prompting-guides"
 

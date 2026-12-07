@@ -9,7 +9,7 @@ from .targets import Target
 
 CORE_FILE = paths.PROMPTS / "rewrite_core.md"
 IMAGE_CORE_FILE = paths.PROMPTS / "rewrite_image.md"  # image models (FLUX)
-NO_GUIDANCE = "The lab publishes no prompting guidance for this target. Follow only the instructions below."
+NO_GUIDANCE = "No guidance is supplied for this target. Follow only the instructions below."
 _REWRITE = re.compile(r"<rewrite>(.*?)</rewrite>", re.S)
 _ANSWER_OPENERS = re.compile(
     r"^(sure|certainly|of course|absolutely|great question|here'?s|here is|i'?d be happy|i can help)\b",
@@ -39,8 +39,8 @@ def core_text(target: Target, template: str | None = None) -> str:
 def build(target: Target, guidance: str, draft: str, context: str = "", template: str | None = None) -> Prompt:
     # Long reference documents first, instructions after them (Anthropic long-context advice);
     # the whole system text is identical for every rewrite to the same target, so it caches.
-    # Without official guidance for the target, the rewrite instructions stand alone: the block
-    # they refer to says so, so they never point at something that isn't there.
+    # Without guidance for the target, the rewrite instructions stand alone: the block they refer
+    # to says none is supplied (not that the lab publishes none, which the pack can't know).
     guidance = guidance.strip() or NO_GUIDANCE
     system = f"<guidance>\n{guidance}\n</guidance>\n\n{core_text(target, template)}"
     parts = []
