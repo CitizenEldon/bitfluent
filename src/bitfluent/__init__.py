@@ -1,6 +1,8 @@
 """bitfluent: rewrite a dictated prompt for the model it's going to."""
 
-__version__ = "0.1.9"
+from importlib.metadata import version
+
+__version__ = version("bitfluent")
 
 
 def main() -> None:

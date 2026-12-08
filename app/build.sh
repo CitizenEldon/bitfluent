@@ -14,7 +14,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 
 CONFIG="${CONFIG:-release}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.citizeneldon.Bitfluent}"
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' ../pyproject.toml)}"
 # CFBundleVersion: a build number that only goes up (About shows "Version 0.1.7 (108)"). Release
 # builds pass BUILD, one more than the last release's; without it, one is derived from the version.
 BUILD="${BUILD:-$(echo "$VERSION" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }')}"
@@ -32,6 +32,7 @@ APP=build/Bitfluent.app
 rm -rf "$APP" build/Bitfluent.iconset
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Bitfluent"
+strip -S "$APP/Contents/MacOS/Bitfluent"  # debug symbols name the folder the app was built in
 
 # The icon is drawn by the app's own code (Mark.swift).
 "$BIN" --render-icon build/Bitfluent.iconset
@@ -87,6 +88,7 @@ HELPER_DIR=build/keys-helper
 if [ ! -x "$HELPER_DIR/bitfluent-keys" ] || [ "$(cat "$HELPER_DIR/source-hash" 2>/dev/null)" != "$HELPER_SRC_HASH-$SIGN_IDENTITY" ]; then
 	mkdir -p "$HELPER_DIR"
 	cp "$(swift build -c release --product bitfluent-keys --show-bin-path)/bitfluent-keys" "$HELPER_DIR/bitfluent-keys"
+	strip -S "$HELPER_DIR/bitfluent-keys"
 	codesign --force $HARDEN --identifier "$BUNDLE_ID.keys" --sign "$SIGN_IDENTITY" "$HELPER_DIR/bitfluent-keys"
 	echo "$HELPER_SRC_HASH-$SIGN_IDENTITY" > "$HELPER_DIR/source-hash"
 fi

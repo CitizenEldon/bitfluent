@@ -1,7 +1,6 @@
 import pytest
 
-from bitfluent import pricing, prompt
-from bitfluent import targets
+from bitfluent import pricing, prompt, targets
 from bitfluent.targets import Surface, resolve
 
 
@@ -53,9 +52,15 @@ def test_cache_key_is_short_and_stable():
 
 def test_extract():
     draft = "um can you summarise this for me, thanks"
-    assert prompt.extract("<rewrite>Summarise this for me. Thanks.</rewrite>", draft) == "Summarise this for me. Thanks."
-    for bad in ["Here is a summary", "<rewrite></rewrite>", "<rewrite>Sure! Here's the summary: ...</rewrite>",
-                "<rewrite>" + "word " * 400 + "</rewrite>"]:
+    assert (
+        prompt.extract("<rewrite>Summarise this for me. Thanks.</rewrite>", draft) == "Summarise this for me. Thanks."
+    )
+    for bad in [
+        "Here is a summary",
+        "<rewrite></rewrite>",
+        "<rewrite>Sure! Here's the summary: ...</rewrite>",
+        "<rewrite>" + "word " * 400 + "</rewrite>",
+    ]:
         with pytest.raises(prompt.RewriteRejected):
             prompt.extract(bad, draft)
 
@@ -63,8 +68,7 @@ def test_extract():
 def test_cost():
     usage = {"input_tokens": 100, "cached_input_tokens": 38_000, "cache_write_tokens": 0, "output_tokens": 100}
     assert pricing.cost("claude-opus-5-5", usage) == pytest.approx((100 * 4 + 38_000 * 0.2 + 100 * 20) / 1e6)
-    from datetime import date
-    assert pricing.cost("gemini-4-argon", {"input_tokens": 1_000_000}, on=date(2026, 12, 1)) == 4.0
+    assert pricing.cost("gemini-4-argon", {"input_tokens": 1_000_000}) == 4.0
 
 
 def test_terminal_agent_uses_configured_model(monkeypatch):
@@ -75,6 +79,7 @@ def test_terminal_agent_uses_configured_model(monkeypatch):
 
 def test_aliases_and_file_selection(tmp_path):
     import json
+
     from bitfluent import guidance
 
     def passage(text, attrs=""):
@@ -83,21 +88,36 @@ def test_aliases_and_file_selection(tmp_path):
     files = {
         "rewrite/openai/general.md": passage("general"),
         "rewrite/openai/models/gpt-6.2-sol.md": passage("sol"),
-        "rewrite/openai/environments/codex.md": passage("codex, any model") + "\n\n" + passage("codex, astra", ' models="gpt-6.2-astra"'),
+        "rewrite/openai/environments/codex.md": passage("codex, any model")
+        + "\n\n"
+        + passage("codex, astra", ' models="gpt-6.2-astra"'),
     }
     for key, text in files.items():
         path = tmp_path / "views" / key
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"# title\n\n{text}\n")
-    (tmp_path / "views" / "index.json").write_text(json.dumps({
-        "files": {key: {"parts": [key.split("/", 1)[1]]} for key in files},
-        "aliases": {"gpt62sol": "gpt-6.2-sol"}, "environments": {"codex": {"lab": "openai"}}}))
-    (tmp_path / "index.json").write_text(json.dumps({"pages": [], "aliases": {"chatgpt-latest": {"value": "gpt-6.2-sol"}}}))
+    (tmp_path / "views" / "index.json").write_text(
+        json.dumps(
+            {
+                "files": {key: {"parts": [key.split("/", 1)[1]]} for key in files},
+                "aliases": {"gpt62sol": "gpt-6.2-sol"},
+                "environments": {"codex": {"lab": "openai"}},
+            }
+        )
+    )
+    (tmp_path / "index.json").write_text(
+        json.dumps({"pages": [], "aliases": {"chatgpt-latest": {"value": "gpt-6.2-sol"}}})
+    )
     pack = guidance.Pack(tmp_path)
     t = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex"), "Latest"), pack)
     assert (t.model_key, t.model, t.surface_tag) == ("gpt-6.2-sol", "GPT-6.2 Sol", "chatgpt")
-    assert guidance.assemble(t, pack).sources == ["views/rewrite/openai/general.md", "views/rewrite/openai/models/gpt-6.2-sol.md"]
-    codex = guidance.apply_aliases(resolve(Surface(bundle_id="com.openai.codex", app_mode="codex"), "GPT-6.2 Sol"), pack)
+    assert guidance.assemble(t, pack).sources == [
+        "views/rewrite/openai/general.md",
+        "views/rewrite/openai/models/gpt-6.2-sol.md",
+    ]
+    codex = guidance.apply_aliases(
+        resolve(Surface(bundle_id="com.openai.codex", app_mode="codex"), "GPT-6.2 Sol"), pack
+    )
     found = guidance.assemble(codex, pack)
     assert found.sources[-1] == "views/rewrite/openai/environments/codex.md"
     assert "codex, any model" in found.text and "codex, astra" not in found.text and not found.gap

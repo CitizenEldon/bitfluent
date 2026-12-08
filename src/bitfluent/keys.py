@@ -7,19 +7,15 @@ OPENAI_API_KEY in the environment would switch Claude Code and Codex to API bill
 """
 
 import logging
-import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 
 
 def _read(ref: str, cli: str) -> str:
     # The child gets a copy of our environment only; nothing is exported back.
-    out = subprocess.run(
-        [cli, "read", ref], capture_output=True, text=True, timeout=30, check=False
-    )
+    out = subprocess.run([cli, "read", ref], capture_output=True, text=True, timeout=30, check=False)
     if out.returncode != 0:
         raise RuntimeError(f"1Password read failed for {ref!r}: {out.stderr.strip()[:200]}")
     return out.stdout.strip()

@@ -5,15 +5,16 @@ import re
 from dataclasses import dataclass
 
 from . import paths
+from .guidance import IMAGE_LABS
 from .targets import Target
 
 CORE_FILE = paths.PROMPTS / "rewrite_core.md"
 IMAGE_CORE_FILE = paths.PROMPTS / "rewrite_image.md"  # image models (FLUX)
 NO_GUIDANCE = "No guidance is supplied for this target. Follow only the instructions below."
-_REWRITE = re.compile(r"<rewrite>(.*?)</rewrite>", re.S)
+_REWRITE = re.compile(r"<rewrite>(.*?)</rewrite>", re.DOTALL)
 _ANSWER_OPENERS = re.compile(
     r"^(sure|certainly|of course|absolutely|great question|i'?d be happy|i can help)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -29,8 +30,6 @@ class Prompt:
 
 
 def core_text(target: Target, template: str | None = None) -> str:
-    from .guidance import IMAGE_LABS
-
     core = IMAGE_CORE_FILE if target.lab in IMAGE_LABS else CORE_FILE
     text = template if template is not None else core.read_text()
     return text.replace("{target_model}", target.model).replace("{surface}", target.surface).strip()

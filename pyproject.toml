@@ -5,9 +5,7 @@ description = "Rewrites a prompt in place for the AI model it's going to, from a
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.8.0",
-    "beautifulsoup4>=4.15.0",
     "google-genai>=3.3.0",
-    "markdownify>=1.2.3",
     "openai>=3.51.0",
     "prompting-guides",
 ]
@@ -23,6 +21,9 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.ruff]
+line-length = 120
 
 [tool.uv.sources]
 prompting-guides = { git = "https://github.com/CitizenEldon/prompting-guides" }

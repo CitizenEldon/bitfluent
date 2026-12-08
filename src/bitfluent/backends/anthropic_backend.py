@@ -40,13 +40,13 @@ class AnthropicBackend:
         output_config: dict[str, Any] = {"effort": effort}
         if json_schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": json_schema}
-        kwargs: dict[str, Any] = dict(
-            model=model,
-            max_tokens=max_output_tokens,
-            system=[{"type": "text", "text": system, "cache_control": cache}],
-            messages=[{"role": "user", "content": user}],
-            output_config=output_config,
-        )
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_output_tokens,
+            "system": [{"type": "text", "text": system, "cache_control": cache}],
+            "messages": [{"role": "user", "content": user}],
+            "output_config": output_config,
+        }
         client = self.client.with_options(timeout=timeout)
         start = time.monotonic()
         try:
@@ -55,7 +55,9 @@ class AnthropicBackend:
             else:
                 resp = client.messages.create(**kwargs)
         except anthropic.APIStatusError as exc:
-            raise BackendError(f"Anthropic {exc.status_code}: {exc.message}", retryable_status(exc.status_code)) from exc
+            raise BackendError(
+                f"Anthropic {exc.status_code}: {exc.message}", retryable_status(exc.status_code)
+            ) from exc
         except anthropic.APIConnectionError as exc:
             raise BackendError(f"Anthropic connection error: {exc}", retryable=True) from exc
         latency = int((time.monotonic() - start) * 1000)

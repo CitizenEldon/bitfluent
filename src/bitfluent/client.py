@@ -18,7 +18,9 @@ def call(method: str, path: str, body: dict | None = None, timeout: float = 120)
     token = paths.TOKEN.read_text().strip()
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(
-        f"http://{cfg['host']}:{cfg['port']}{path}", data=data, method=method,
+        f"http://{cfg['host']}:{cfg['port']}{path}",
+        data=data,
+        method=method,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     try:

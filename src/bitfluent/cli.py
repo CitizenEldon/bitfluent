@@ -3,11 +3,12 @@
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from . import client, paths
+from . import client, history, paths
 
 LABEL = "local.bitfluent.service"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -49,8 +50,11 @@ def cmd_rewrite(args) -> None:
     elif res.get("ok"):
         print(res["rewrite"])
         t, r = res["target"], res["rewriter"]
-        print(f"\n[{t['model']} in {t['surface']} | {r.get('served_by', r['model'])} {r['effort']} | "
-              f"{res['latency_ms']} ms | ${res.get('cost_usd')}]", file=sys.stderr)
+        print(
+            f"\n[{t['model']} in {t['surface']} | {r.get('served_by', r['model'])} {r['effort']} | "
+            f"{res['latency_ms']} ms | ${res.get('cost_usd')}]",
+            file=sys.stderr,
+        )
     else:
         sys.exit(f"bitfluent: {res.get('error')}")
 
@@ -63,18 +67,16 @@ def cmd_status(_args) -> None:
 
 
 def cmd_history(args) -> None:
-    from .engine import Engine
-
-    _print(Engine.last(args.n))
+    _print(history.last(args.n))
 
 
 def cmd_refresh(_args) -> None:
     """Guidance pages are downloaded by the separate prompting-guides tool; run it, then reload."""
-    tool = Path.home() / "Developer" / "prompting-guides" / ".venv" / "bin" / "prompting-guides"
-    if tool.exists():
-        subprocess.run([str(tool), "fetch"], check=False)
+    tool = shutil.which("prompting-guides")
+    if tool:
+        subprocess.run([tool, "fetch"], check=False)
     else:
-        print("prompting-guides isn't installed; the rewriter uses whatever pack is already there")
+        print("prompting-guides isn't on PATH; the rewriter uses whatever pack is already there")
     try:  # let a running service pick up the new pages
         client.call("POST", "/v1/reload", {}, timeout=5)
     except client.ServiceUnavailable:
@@ -90,14 +92,14 @@ def cmd_install_agent(_args) -> None:
     plist = template.format(label=LABEL, program=program, repo=paths.REPO, logs=paths.LOGS)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True, check=False)
     PLIST.write_text(plist)
     subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
     print(f"installed and started {LABEL} ({PLIST})")
 
 
 def cmd_uninstall_agent(_args) -> None:
-    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True, check=False)
     PLIST.unlink(missing_ok=True)
     print(f"removed {LABEL}")
 

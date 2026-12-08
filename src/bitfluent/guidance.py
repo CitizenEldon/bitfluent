@@ -19,7 +19,7 @@ from .targets import MODEL_NAMES, Target
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
 IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image-prompt file is the general file
 VIEW = "rewrite"  # the pack's reading files for rewriting a typed request
-_PASSAGE = re.compile(r"<passage ([^>]*)>\n.*?\n</passage>\n*", re.S)
+_PASSAGE = re.compile(r"<passage ([^>]*)>\n.*?\n</passage>\n*", re.DOTALL)
 _MODELS = re.compile(r'\bmodels="([^"]*)"')
 
 
@@ -62,7 +62,22 @@ class Pack:
         return self._mtime, self._views_mtime
 
     def aliases(self) -> dict[str, dict]:
-        return self.index.get("aliases", {})
+        """Product aliases ("chatgpt-latest") and the model each stands for; {} when no pack is installed."""
+        try:
+            return self.index.get("aliases", {})
+        except RuntimeError:
+            return {}
+
+    def models(self) -> list[dict]:
+        """The pack's model catalogue; [] when no pack is installed."""
+        try:
+            return self.index.get("models", [])
+        except RuntimeError:
+            return []
+
+    def model(self, model_key: str) -> dict | None:
+        """The catalogue entry for a model id or one of its aliases."""
+        return next((m for m in self.models() if model_key == m["id"] or model_key in m.get("aliases", [])), None)
 
     def model_id(self, model_key: str) -> str:
         """The pack's id for a model key ("claude-mythos-5-2" is filed under "claude-fable-5-2")."""
@@ -109,9 +124,11 @@ class Guidance:
 
 def for_model(text: str, model_id: str) -> str:
     """A reading file without the passages marked for other models."""
+
     def keep(match: re.Match) -> str:
         models = _MODELS.search(match.group(1))
         return match.group(0) if not models or model_id in models.group(1).split(",") else ""
+
     return _PASSAGE.sub(keep, text)
 
 
@@ -119,8 +136,10 @@ def assemble(target: Target, pack: Pack) -> Guidance:
     """Concatenate the target's reading files, unabridged, in their fixed order."""
     _ = pack.index  # raises when there is no pack at all
     if not any(name.startswith(f"{VIEW}/") for name in pack.views.get("files", {})):
-        raise RuntimeError(f"the guidance pack at {pack.root} has no views/{VIEW} files yet: Bitfluent "
-                           "updates its own pack when it starts; a pack kept by prompting-guides needs that tool updated")
+        raise RuntimeError(
+            f"the guidance pack at {pack.root} has no views/{VIEW} files yet: Bitfluent "
+            "updates its own pack when it starts; a pack kept by prompting-guides needs that tool updated"
+        )
     texts, sources, missing = [], [], []
     for rel, parts in pack.files_for(target):
         for part in parts:

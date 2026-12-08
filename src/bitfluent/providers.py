@@ -6,6 +6,8 @@ import anthropic
 import openai
 from google import genai
 
+from .targets import MODEL_NAMES
+
 TEXT_OPENAI = re.compile(r"^(gpt-|o\d)")
 DATED = re.compile(r"-\d{4}-\d{2}-\d{2}$|-\d{8}$|-preview")
 VARIANT_OPENAI = re.compile(r"-(healthcare|chat-latest)$|^gpt-live|^chatgpt")
@@ -15,14 +17,10 @@ SKIP_GOOGLE = re.compile(r"embedding|image|banana|tts|live|audio|veo|imagen|aqa|
 PROVIDERS = {"google": "Google", "openai": "OpenAI", "anthropic": "Anthropic", "custom": "Custom"}
 
 
-def list_models(provider: str, key: str, base_url: str = "") -> list[str]:
-    """Model ids the key can use, from the provider's own models list. Raises on a bad key."""
-    return [m for m, _ in list_named(provider, key, base_url)]
-
-
 def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, str]]:
-    """(id, display name) for each model the key can use. Names are the provider's own where its
-    models list has them (Anthropic, Google); OpenAI's list has none, so they follow OpenAI's style."""
+    """(id, display name) for each model the key can use, from the provider's own models list; raises
+    on a bad key. Names are the provider's own where its list has them (Anthropic, Google); OpenAI's
+    list has none, so they follow OpenAI's style."""
     if provider == "anthropic":
         models = anthropic.Anthropic(api_key=key, max_retries=0, timeout=15).models.list()
         return sorted((m.id, m.display_name or m.id) for m in models)
@@ -46,8 +44,6 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
 
 def openai_name(model_id: str) -> str:
     """OpenAI's own style: "GPT-6.2 Sol", "GPT-5.4 mini", "o3-pro", with any date in brackets."""
-    from .targets import MODEL_NAMES
-
     if model_id in MODEL_NAMES:
         return MODEL_NAMES[model_id]
     date = ""
@@ -78,7 +74,7 @@ def split_current(provider: str, ids: list[str]) -> tuple[list[str], list[str], 
 def check_key(provider: str, key: str, base_url: str = "") -> dict:
     """A models-list call with the key. OpenAI restricted keys may lack model listing: that's valid."""
     try:
-        list_models(provider, key, base_url)
+        list_named(provider, key, base_url)
     except openai.PermissionDeniedError:
         return {"ok": True, "note": "restricted key"}
     except Exception as exc:  # noqa: BLE001 - every provider raises its own error types
@@ -87,11 +83,13 @@ def check_key(provider: str, key: str, base_url: str = "") -> dict:
     return {"ok": True}
 
 
-def model_info(pack_models: list[dict], model_id: str) -> dict:
-    for m in pack_models:
-        if m["id"] == model_id or model_id in m.get("aliases", []):
-            return {"id": model_id, "name": m["name"], "efforts": m.get("efforts", []),
-                    "default_effort": m.get("default_effort", "")}
-    from .targets import MODEL_NAMES
-
+def model_info(entry: dict | None, model_id: str) -> dict:
+    """A rewriter model for the app's menu, from the guidance pack's catalogue entry when it has one."""
+    if entry:
+        return {
+            "id": model_id,
+            "name": entry["name"],
+            "efforts": entry.get("efforts", []),
+            "default_effort": entry.get("default_effort", ""),
+        }
     return {"id": model_id, "name": MODEL_NAMES.get(model_id, model_id), "efforts": [], "default_effort": ""}

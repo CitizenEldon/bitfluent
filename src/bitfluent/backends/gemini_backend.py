@@ -30,13 +30,13 @@ class GeminiBackend:
     ) -> Completion:
         # Gemini 4 has implicit caching only (no explicit cache in Interactions). Google
         # recommends a high cap (Neon: 65536) because thinking counts against it.
-        kwargs: dict[str, Any] = dict(
-            model=model,
-            system_instruction=system,
-            input=user,
-            store=False,  # interactions are stored by default (1 day free tier, 55 days paid)
-            generation_config={"thinking_level": effort, "max_output_tokens": max(max_output_tokens, 32768)},
-        )
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "system_instruction": system,
+            "input": user,
+            "store": False,  # interactions are stored by default (1 day free tier, 55 days paid)
+            "generation_config": {"thinking_level": effort, "max_output_tokens": max(max_output_tokens, 32768)},
+        }
         if json_schema is not None:
             kwargs["response_format"] = {"type": "text", "mime_type": "application/json", "schema": json_schema}
         start = time.monotonic()
@@ -47,8 +47,9 @@ class GeminiBackend:
         except Exception as exc:  # google-genai raises several other error types; report them uniformly
             code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
             transient = any(w in type(exc).__name__ for w in ("Timeout", "Connect", "Protocol"))
-            raise BackendError(f"Gemini error: {exc}", transient or retryable_status(
-                code if isinstance(code, int) else None)) from exc
+            raise BackendError(
+                f"Gemini error: {exc}", transient or retryable_status(code if isinstance(code, int) else None)
+            ) from exc
         latency = int((time.monotonic() - start) * 1000)
         u = it.usage
         total_in = getattr(u, "total_input_tokens", 0) or 0

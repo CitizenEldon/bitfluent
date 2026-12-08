@@ -1,6 +1,8 @@
 """Settings: config.toml in the repo, merged with optional user overrides."""
 
 import logging
+import os
+import re
 import tomllib
 from typing import Any
 
@@ -37,7 +39,7 @@ def provider_for(model: str, cfg: dict | None = None) -> str:
         return "custom"
     if model.startswith("claude-"):
         return "anthropic"
-    if model.startswith("gpt-") or model.startswith("o"):
+    if re.match(r"gpt-|o\d", model):
         return "openai"
     if model.startswith("gemini-"):
         return "google"
@@ -71,7 +73,9 @@ def _toml(table: dict, prefix: str = "") -> str:
                 out += ["", sub] if out else [sub]
         elif _tables(v):  # [[name]] array of tables, flat values only
             for item in v:
-                out += ([""] if out else []) + [f"[[{name}]]"] + [f"{ik} = {_toml_value(iv)}" for ik, iv in item.items()]
+                out += (
+                    ([""] if out else []) + [f"[[{name}]]"] + [f"{ik} = {_toml_value(iv)}" for ik, iv in item.items()]
+                )
     return "\n".join(out)
 
 
@@ -90,22 +94,26 @@ def migrate_user(default: dict) -> list[dict]:
     def same(a: dict, b: dict) -> bool:
         return a.get("model") == b.get("model") and (a.get("effort") or "") == (b.get("effort") or "")
 
-    rules = [{"target": f"lab:{lab}", "app": "", "model": rw.get("model", ""), "effort": rw.get("effort") or ""}
-             for lab, rw in old.items() if lab != "other" and isinstance(rw, dict) and not same(rw, fallback)]
+    rules = [
+        {"target": f"lab:{lab}", "app": "", "model": rw.get("model", ""), "effort": rw.get("effort") or ""}
+        for lab, rw in old.items()
+        if lab != "other" and isinstance(rw, dict) and not same(rw, fallback)
+    ]
     user["rewriter"] = {"model": fallback.get("model", ""), "effort": fallback.get("effort") or ""}
     user["rules"] = list(user.get("rules") or []) + rules
     if not user["rules"]:
         user.pop("rules")
     _write_user(user)
-    log.info("converted per-lab rewriters %s to default %s and rules %s",
-                                     {k: v for k, v in old.items()}, user["rewriter"], rules)
+    log.info("converted per-lab rewriters %s to default %s and rules %s", old, user["rewriter"], rules)
     return rules
 
 
 def _write_user(table: dict) -> None:
     paths.ensure_dirs()
-    paths.USER_CONFIG.write_text("# Written by Bitfluent's Settings; same layout as config.toml.\n" + _toml(table) + "\n")
-    paths.USER_CONFIG.chmod(0o600)
+    tmp = paths.USER_CONFIG.with_name(f".{paths.USER_CONFIG.name}.tmp")
+    tmp.write_text("# Written by Bitfluent's Settings; same layout as config.toml.\n" + _toml(table) + "\n")
+    tmp.chmod(0o600)
+    os.replace(tmp, paths.USER_CONFIG)  # replaced whole: a crash can't leave half a file
 
 
 def save_user(changes: dict) -> None:

@@ -7,8 +7,10 @@ from pathlib import Path
 # DATA holds config.toml and prompts/: the repository, or share/bitfluent in the engine the Mac app
 # embeds (app/engine.sh).
 REPO = Path(__file__).resolve().parents[2]
-DATA = Path(os.environ.get("BITFLUENT_DATA") or (
-    REPO if (REPO / "config.toml").exists() else Path(sys.prefix) / "share" / "bitfluent"))
+DATA = Path(
+    os.environ.get("BITFLUENT_DATA")
+    or (REPO if (REPO / "config.toml").exists() else Path(sys.prefix) / "share" / "bitfluent")
+)
 PROMPTS = DATA / "prompts"
 CONFIG = DATA / "config.toml"
 
