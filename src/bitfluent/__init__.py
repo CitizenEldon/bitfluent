@@ -1,6 +1,6 @@
 """bitfluent: rewrite a dictated prompt for the model it's going to."""
 
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 
 
 def main() -> None:
