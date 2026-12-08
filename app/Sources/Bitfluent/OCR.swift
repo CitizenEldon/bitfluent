@@ -68,7 +68,6 @@ nonisolated enum OCR {
         return try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
     }
 
-    /// Text in reading order: lines top to bottom, observations that overlap vertically joined left to right.
     /// What a window shows when its app exposes no Accessibility tree: the conversation text (without
     /// the composer area), the model picker's label near the bottom, and whether the top left of
     /// ChatGPT's window names Codex.
@@ -105,8 +104,8 @@ nonisolated enum OCR {
         join(observations(image).filter { $0.0.maxY < 1 - excludeBottom })
     }
 
+    /// Text in reading order: lines top to bottom, observations that overlap vertically joined left to right.
     private static func join(_ boxes: [(CGRect, String)]) -> String {
-
         var lines: [(top: CGFloat, bottom: CGFloat, items: [(x: CGFloat, text: String)])] = []
         for (box, text) in boxes {
             if let last = lines.last {

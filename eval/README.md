@@ -16,5 +16,3 @@ Outputs (Git-ignored; they hold private text):
 **Budget guard:** before each call the script estimates its cost (running average for that model, or a conservative default from the prompt size). If spent + in flight + that estimate would pass `--budget` (default $20 for the whole run, rewrites included), it stops cleanly and writes what report it can. Totals print after every call.
 
 **Caching:** per (model, target lab) the first call runs alone to write the guidance prefix, then up to 4 run at once. Anthropic calls use the 5-minute TTL (the service's per-request `cache_ttl`). Gemini's implicit cache didn't hit in testing, so count Gemini calls as uncached.
-
-**Answer-based eval:** `uv run python eval/run_answers.py [--limit 1] --yes` has each item's target model answer 9 prompt variants (the original, six rewrites reused from run `2026-11-14-v1`, two new high-effort rewrites) for 6 fixed self-contained items. Three judges score the answers blind against the original dictation. Run id `2026-11-14-answers` (rerun to resume); $10 budget; it refuses to start if the projected total exceeds the budget. Report: `eval/reports/2026-11-14-answers/`.

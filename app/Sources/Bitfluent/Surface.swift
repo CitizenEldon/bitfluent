@@ -22,7 +22,12 @@ nonisolated enum SurfaceDetector {
         "net.kovidgoyal.kitty": .other,
         "com.github.wez.wezterm": .other,
     ]
-    static let agents: Set = ["claude", "codex", "agy", "gemini", "grok", "muse", "opencode", "qwen", "hermes"]
+    /// Terminal coding agents by process name, with the names shown for them.
+    static let agentNames = [
+        "claude": "Claude Code", "codex": "Codex", "agy": "Antigravity CLI", "gemini": "Gemini CLI", "grok": "Grok Build",
+        "muse": "Muse Code", "opencode": "OpenCode", "qwen": "Qwen Code", "hermes": "Hermes",
+    ]
+    static let agents = Set(agentNames.keys)
 
     /// The agent a process command line runs: its program's name, or for a script run by an
     /// interpreter (`node /opt/homebrew/bin/qwen`), the script's name.

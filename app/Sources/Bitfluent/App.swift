@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var mainWindow: NSWindow?
     private var firstRunWindow: NSWindow?
     private var rejectedProvider: String?
+    private var firstRunStart = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu()
@@ -99,7 +100,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard let parts = environment["BITFLUENT_PREVIEW"]?.split(separator: ":").map(String.init), parts.count == 2 else { return false }
         switch parts[0] {
         case "pane":
-            if parts[1] == "table" || parts[1] == "list" { UserDefaults.standard.set(parts[1] == "table", forKey: "historyAsTable") }
             show(Pane(rawValue: parts[1]) ?? .history)
         case "sheet":
             show(.keys)
@@ -151,7 +151,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         return true
     }
     #endif
-    private var firstRunStart = 0
 
     func applicationWillTerminate(_ notification: Notification) { engine.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

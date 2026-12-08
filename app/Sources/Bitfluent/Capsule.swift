@@ -103,8 +103,6 @@ final class CapsulePanel {
         }
     }
 
-    var isVisible: Bool { panel.isVisible }
-
     /// Opens the menu of a choice button under the capsule.
     func popUp(_ actions: [CapsuleContent.Action]) {
         let menu = NSMenu()
@@ -157,7 +155,6 @@ private struct PressedStyle: ButtonStyle {
 
 struct CapsuleView: View {
     let model: CapsuleModel
-    var demo = false  // drawn inside a window (first run) rather than in the panel
     @Environment(\.colorScheme) private var scheme
 
     private var content: CapsuleContent { model.content }
@@ -218,7 +215,7 @@ struct CapsuleView: View {
         .frame(height: twoLine ? 46 : 30)
         .background {
             ZStack {
-                if demo { Rectangle().fill(.regularMaterial) } else { Backdrop() }
+                Backdrop()
                 Rectangle().fill(scheme == .dark ? Color(red: 0.15, green: 0.15, blue: 0.165).opacity(0.62) : Color(red: 0.965, green: 0.965, blue: 0.972).opacity(0.7))
             }
             .clipShape(shape)
@@ -226,8 +223,8 @@ struct CapsuleView: View {
         .overlay { shape.strokeBorder(.white.opacity(scheme == .dark ? 0.2 : 0.85), lineWidth: 0.5) }
         .overlay { shape.inset(by: -0.5).strokeBorder(.black.opacity(scheme == .dark ? 0.6 : 0.16), lineWidth: 0.5) }
         .compositingGroup()
-        .shadow(color: .black.opacity(demo ? 0.14 : (scheme == .dark ? 0.45 : 0.2)), radius: demo ? 8 : 14, y: demo ? 6 : 10)
-        .shadow(color: .black.opacity(demo ? 0 : (scheme == .dark ? 0.3 : 0.1)), radius: 3, y: 2)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.2), radius: 14, y: 10)
+        .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.1), radius: 3, y: 2)
         .onHover { model.hovering = $0 }
         .accessibilityElement(children: .contain)
     }

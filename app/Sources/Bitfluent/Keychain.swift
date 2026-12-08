@@ -5,7 +5,6 @@ import Security
 /// Only the bitfluent-keys helper reads or writes the secrets; the app reads attributes only.
 nonisolated enum Keychain {
     static let service = "Bitfluent"
-    static let providers = ["google", "openai", "anthropic", "custom"]
 
     private static func query(_ provider: String?, dataProtection: Bool) -> [CFString: Any] {
         var q: [CFString: Any] = [

@@ -63,7 +63,11 @@ final class HistoryStore {
 
     func load() async {
         var all: [HistoryEntry] = []
-        while let page = try? await engine.history(limit: 500, before: all.last?.id), !page.isEmpty {
+        while true {
+            guard let page = try? await engine.history(limit: 500, before: all.last?.id) else {
+                if all.isEmpty { return }  // the engine didn't answer: keep the list that's shown
+                break
+            }
             all += page
             if page.count < 500 { break }
         }
@@ -81,6 +85,10 @@ nonisolated extension HistoryEntry {
     var wordsText: String { words.map { ok ? "\($0.original) → \($0.rewrite)" : "\($0.original)" } ?? "" }
     var timeText: String { latencyMs.map { Format.seconds(Double($0)) } ?? "" }
     var costText: String { costUsd.map(Format.dollars) ?? "" }
+    var appName: String { app ?? "" }
+    var wordCount: Int { words?.original ?? 0 }
+    var latency: Int { latencyMs ?? 0 }
+    var cost: Double { costUsd ?? 0 }
 
     /// "Today 9:39", "Sun 17:52", "14 Nov 11:02".
     var whenText: String {
@@ -226,15 +234,12 @@ struct HistoryView: View {
                 cell(e.original), cell(e.rewrite ?? ""),
             ].joined(separator: ","))
         }
-        try? lines.joined(separator: "\r\n").write(to: url, atomically: true, encoding: .utf8)
+        do {
+            try lines.joined(separator: "\r\n").write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
-}
-
-nonisolated extension HistoryEntry {
-    var appName: String { app ?? "" }
-    var wordCount: Int { words?.original ?? 0 }
-    var latency: Int { latencyMs ?? 0 }
-    var cost: Double { costUsd ?? 0 }
 }
 
 private struct HistoryRow: View {

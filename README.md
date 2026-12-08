@@ -20,7 +20,7 @@ A small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten
    - **Accessibility** (required): reads the text box, the model picker and recent messages, and replaces your text.
    - **Screen Recording** (optional): reads the window with on-device text recognition when an app exposes no text.
    - **An API key** for at least one rewriter: Google (default rewriter, Gemini 4 Hydrogen), OpenAI or Anthropic, or any OpenAI-compatible endpoint. Keys are kept in your Keychain and used only for rewriting.
-   - **The guidance library**: about 170 official prompting pages from 12 labs, downloaded to your Mac in under a minute and kept up to date.
+   - **The guidance library**: more than 500 official prompting pages from 12 labs, downloaded to your Mac in a minute or two and kept up to date.
 4. Try the practice rewrite on the last page.
 
 Requires macOS 27 on Apple silicon.
@@ -45,7 +45,7 @@ Your prompt, a few recent messages from the same window (for context) and the la
 
 ## Build from source
 
-Needs Xcode 27, [uv](https://docs.astral.sh/uv/) and a checkout of [prompting-guides](https://github.com/CitizenEldon/prompting-guides) next to this one.
+Needs Xcode 27 and [uv](https://docs.astral.sh/uv/). The engine build uses a checkout of [prompting-guides](https://github.com/CitizenEldon/prompting-guides) next to this one, or clones it when there is none.
 
 ```bash
 app/engine.sh                                   # the Python engine the app embeds

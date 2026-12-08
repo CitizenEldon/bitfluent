@@ -8,6 +8,7 @@ request and updated while the engine runs: signals hourly, everything daily (SPE
 import logging
 import threading
 import time
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -87,22 +88,21 @@ class Guides:
             return True
 
     def _manifest(self):
-        from prompting_guides import core
+        from prompting_guides import core, net
 
         try:  # the newest model and page list, so new models arrive without an app update
-            with urllib.request.urlopen(
-                urllib.request.Request(MANIFEST_URL, headers={"User-Agent": core.USER_AGENT}), timeout=15
-            ) as resp:
+            request = urllib.request.Request(MANIFEST_URL, headers={"User-Agent": net.USER_AGENT})
+            with urllib.request.urlopen(request, timeout=15) as resp:
                 text = resp.read().decode()
-            core.tomllib.loads(text)
-            LATEST_MANIFEST.write_text(text)
+            tomllib.loads(text)
+            core.write_if_changed(LATEST_MANIFEST, text)
         except Exception as exc:  # noqa: BLE001 - fall back to the last copy or the one shipped
             log.warning("latest manifest unavailable: %s", exc)
         return core.load_manifest(LATEST_MANIFEST if LATEST_MANIFEST.exists() else core.MANIFEST)
 
     def _run(self, full: bool) -> None:
         try:
-            from prompting_guides import core
+            from prompting_guides import core, watcher
 
             core.STATE = paths.SUPPORT / "prompting-guides-state.json"
             manifest = self._manifest()
@@ -119,7 +119,7 @@ class Guides:
                     }
 
             APP_PACK.mkdir(parents=True, exist_ok=True)
-            result = core.watch(
+            result = watcher.watch(
                 APP_PACK, force_full=full, manifest=manifest, use_git=False, notify_changes=False, progress=progress
             )
             log.info("guides %s: %s", "installed" if full else "checked", result.get("summary") or "no changes")
@@ -132,7 +132,7 @@ class Guides:
                 self.state, self.error = "failed", str(exc)[:300]
 
     def keep_current(self, enabled=lambda: True) -> None:
-        """Hourly pass for the app-owned pack (core.watch decides between signals and a full refresh)."""
+        """Hourly pass for the app-owned pack (`watcher.watch` decides between signals and a full refresh)."""
 
         def loop():
             while True:

@@ -4,6 +4,11 @@ import Observation
 enum Providers {
     static let builtIn = ["google", "openai", "anthropic"]
 
+    /// The built-in providers, and the user's own when one is set up.
+    static func all(_ settings: EngineSettings) -> [String] {
+        builtIn + (settings.customProvider == nil ? [] : ["custom"])
+    }
+
     static func name(_ id: String, custom: String? = nil) -> String {
         switch id {
         case "google": "Google"
@@ -69,10 +74,6 @@ struct AppEntry: Codable, Identifiable, Equatable {
 @Observable
 final class AppCatalog {
     static let shared = AppCatalog()
-    static let agentNames = [
-        "claude": "Claude Code", "codex": "Codex", "agy": "Antigravity CLI", "gemini": "Gemini CLI", "grok": "Grok Build",
-        "muse": "Muse Code", "opencode": "OpenCode", "qwen": "Qwen Code", "hermes": "Hermes",
-    ]
 
     private static let shipped = [
         AppEntry(id: "com.anthropic.claudefordesktop", name: "Claude", kind: .app, builtIn: true, readsPicker: true, outcome: .replaced),
@@ -118,7 +119,7 @@ final class AppCatalog {
         let id = Self.key(for: surface)
         guard !id.isEmpty else { return nil }
         let kind: AppEntry.Kind = id.hasPrefix("terminal:") ? .terminal : id.hasPrefix("web:") ? .web : .app
-        let name = kind == .terminal ? Self.agentNames[surface.terminalProcess] ?? surface.terminalProcess
+        let name = kind == .terminal ? SurfaceDetector.agentNames[surface.terminalProcess] ?? surface.terminalProcess
             : kind == .web ? String(id.dropFirst(4)) : appName
         var entry = AppEntry(id: id, name: name, kind: kind, readsPicker: readsPicker, outcome: outcome, tested: Date())
         if let index = entries.firstIndex(where: { $0.id == id }) {
@@ -176,7 +177,7 @@ final class AppTester {
         let bundleID = app.bundleIdentifier ?? ""
         let isTerminal = SurfaceDetector.terminals[bundleID] != nil
         guard let element = Access.focusedElement(of: app),
-            isTerminal || ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"].contains(element.role)
+            isTerminal || Access.textRoles.contains(element.role)
         else { return nil }
         let window = Access.focusedWindow(of: app)
         let name = AppCatalog.displayName(bundleID: bundleID, fallback: app.localizedName ?? bundleID)

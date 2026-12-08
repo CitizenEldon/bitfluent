@@ -79,7 +79,7 @@ final class ModelCatalog {
     private(set) var models: [String: ModelsReply] = [:]
 
     func load(_ engine: Engine) async {
-        for provider in Providers.builtIn + (engine.settings.customProvider == nil ? [] : ["custom"]) {
+        for provider in Providers.all(engine.settings) {
             if let reply = try? await engine.models(provider: provider) { models[provider] = reply }
         }
     }
@@ -145,7 +145,7 @@ struct RewriterPane: View {
                             if !efforts.isEmpty {
                                 Picker("Effort", selection: Binding(
                                     get: { rule.effort ?? "" },
-                                    set: { update(rule) { $0.effort = $1 }($0) })
+                                    set: { effort in update(rule) { $0.effort = effort } })
                                 ) {
                                     ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
                                 }
@@ -249,24 +249,23 @@ struct RewriterPane: View {
 
     private func setRule(_ rule: RewriterRule, model id: String) {
         checked(choice(id, keeping: rule.effort)) { picked in
-            update(rule) { r, _ in
-                r.model = picked.model
-                r.effort = picked.effort
-            }("")
+            update(rule) {
+                $0.model = picked.model
+                $0.effort = picked.effort
+            }
         }
     }
 
     private func appBinding(_ rule: RewriterRule) -> Binding<String> {
-        Binding(get: { rule.app }, set: { update(rule) { $0.app = $1 }($0) })
+        Binding(get: { rule.app }, set: { app in update(rule) { $0.app = app } })
     }
 
-    private func update(_ rule: RewriterRule, _ change: @escaping (inout RewriterRule, String) -> Void) -> (String) -> Void {
-        { value in
-            var settings = engine.settings
-            guard let index = settings.rules.firstIndex(where: { $0.id == rule.id }) else { return }
-            change(&settings.rules[index], value)
-            save(settings, model: settings.rules[index].model)
-        }
+    /// Changes one rule and saves the settings.
+    private func update(_ rule: RewriterRule, _ change: (inout RewriterRule) -> Void) {
+        var settings = engine.settings
+        guard let index = settings.rules.firstIndex(where: { $0.id == rule.id }) else { return }
+        change(&settings.rules[index])
+        save(settings, model: settings.rules[index].model)
     }
 
     /// A new rule starts with the default rewriter, in any app (or the first free place).
@@ -329,7 +328,7 @@ struct ModelPopUp: NSViewRepresentable {
             item.state = id == selected ? .on : .off
             if starred.contains(id) {
                 item.image = NSImage(systemSymbolName: "star.fill", accessibilityDescription: "Suggested")?
-                    .withSymbolConfiguration(.init(pointSize: 10, weight: .regular).applying(.init(paletteColors: [NSColor(Color.star)])))
+                    .withSymbolConfiguration(.init(pointSize: 10, weight: .regular).applying(.init(paletteColors: [NSColor(Color.caution)])))
             }
             return item
         }
@@ -496,7 +495,7 @@ struct KeysPane: View {
     @State private var checks: [String: KeyCheck] = [:]  // from the engine, which already holds the keys
     @State private var addingProvider = false
 
-    private var providers: [String] { Providers.builtIn + (engine.settings.customProvider == nil ? [] : ["custom"]) }
+    private var providers: [String] { Providers.all(engine.settings) }
     private func name(_ provider: String) -> String { Providers.name(provider, custom: engine.settings.customProvider?.name) }
 
     var body: some View {
@@ -566,7 +565,10 @@ final class KeyChecker {
 
     func check(_ key: String, provider: String, baseURL: String? = nil, engine: Engine) async {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return state = .empty }
+        guard !key.isEmpty else {
+            state = .empty
+            return
+        }
         state = .checking
         try? await Task.sleep(for: .milliseconds(600))
         if Task.isCancelled { return }

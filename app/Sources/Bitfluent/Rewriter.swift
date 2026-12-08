@@ -4,6 +4,8 @@ import Carbon.HIToolbox
 
 extension String {
     var isBlank: Bool { !contains { !$0.isWhitespace } }
+    /// Runs of whitespace, line breaks included, as single spaces.
+    var squeezed: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     var sentence: String { hasSuffix(".") || hasSuffix("!") || hasSuffix("?") ? self : self + "." }
     /// For comparing a text box's contents with what was written to it.
     var settled: String {
@@ -127,17 +129,15 @@ final class Rewriter {
         } else {
             seen = Access.focusedElement(of: app)?.value
         }
-        let squeeze = { (s: String) in s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-        let (have, want) = (squeeze(seen ?? ""), squeeze(expected))
+        let (have, want) = ((seen ?? "").squeezed, expected.squeezed)
         let verdict = seen == nil ? "unreadable" : have == want ? "exactly" : have.contains(want) ? "contains it" : "no"
         Log.app.info("\(action, privacy: .public) read back: \(have.count) chars, expected \(want.count); holds the expected text: \(verdict, privacy: .public)")
     }
 
     private var current: Task<Void, Never>?
-
-    /// Stops the rewrite in progress: the request is dropped and the text stays as it is.
     private var requestID = ""
 
+    /// Stops the rewrite in progress: the request is dropped and the text stays as it is.
     private func cancelRewrite() {
         guard busy else { return }
         if pendingChoice != nil { return choose(nil) }  // Esc while asking: just stop asking
@@ -206,7 +206,7 @@ final class Rewriter {
             // A chat window with no Accessibility tree (ChatGPT's Codex windows) and nothing selected:
             // the cursor is in the message box, so take its whole text; the rewrite is pasted over it.
             await Keys.waitForModifiersReleased()
-            Keys.press(0, .maskCommand)  // A
+            Keys.press(kVK_ANSI_A, .maskCommand)
             try? await Task.sleep(for: .milliseconds(80))
             guard let copied = await Clipboard.copySelection(), !copied.isBlank else { return nil }
             capture.text = copied
@@ -223,19 +223,22 @@ final class Rewriter {
         let same = app.processIdentifier == capture?.app.processIdentifier
         let element = same ? capture?.element : Access.focusedElement(of: app)
         let window = same ? capture?.window : Access.focusedWindow(of: app)
-        let textRoles: Set = ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"]
-        return Place(anchor: element.flatMap { textRoles.contains($0.role) ? $0.frame : nil }, window: window?.frame)
+        return Place(anchor: element.flatMap { Access.textRoles.contains($0.role) ? $0.frame : nil }, window: window?.frame)
     }
 
     private func show(_ content: CapsuleContent, at place: Place, for seconds: Double? = nil) {
         capsule.show(content, anchor: place.anchor, window: place.window, hideAfter: seconds)
     }
 
+    /// Esc stops the rewrite, only while it runs (like the model question's keys).
+    private func holdEscToCancel() {
+        Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })])
+    }
+
     // MARK: Rewrite
 
     private func rewrite(in app: NSRunningApplication) async {
-        // Esc stops the rewrite, only while it runs (like the model question's keys).
-        Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })])
+        holdEscToCancel()
         defer { Hotkeys.shared.clear("busy") }
         requestID = ""  // until this rewrite's request exists, Esc has no history row to flag
         capsulePlace = nil
@@ -354,12 +357,7 @@ final class Rewriter {
         if let box = capture.box, let element = capture.element {
             guard element.value?.settled == box.value.settled else {
                 last = finished
-                let copy = CapsuleContent.Action(title: "Copy Rewrite") {
-                    Clipboard.copy(rewrite)
-                    self.capsule.hide()
-                }
-                let text = "You edited the text while it was being rewritten, so it wasn't replaced"
-                return show(.init(icon: .warning, text: text, actions: [copy]), at: spot, for: 10)
+                return showEdited(rewrite, at: spot)
             }
             let outcome = await Replace.write(rewrite, over: box.range, of: box.value, in: element, app: capture.app)
             AppCatalog.shared.record(surface: request.surface, appName: capture.appName, readsPicker: readPicker, outcome: outcome)
@@ -374,11 +372,7 @@ final class Rewriter {
         } else if capture.isTerminal, let input = capture.terminalInput {
             last = finished
             if let screen = await TerminalInput.screen(of: capture.app), TerminalInput.input(in: screen)?.settled != input.settled {
-                let copy = CapsuleContent.Action(title: "Copy Rewrite") {
-                    Clipboard.copy(rewrite)
-                    self.capsule.hide()
-                }
-                return show(.init(icon: .warning, text: "You edited the text while it was being rewritten, so it wasn't replaced", actions: [copy]), at: spot, for: 10)
+                return showEdited(rewrite, at: spot)
             }
             await TerminalInput.replace(length: input.count, with: rewrite)
             let shown = await TerminalInput.shows(rewrite, in: capture.app)
@@ -388,7 +382,7 @@ final class Rewriter {
             last = finished
             guard !capture.text.contains("\n") else {
                 Clipboard.copy(rewrite)
-                let name = AppCatalog.agentNames[request.surface.terminalProcess] ?? capture.appName
+                let name = SurfaceDetector.agentNames[request.surface.terminalProcess] ?? capture.appName
                 return show(.init(icon: .copied, text: "Copied for \(name). Clear the line, then paste."), at: spot, for: 6)
             }
             // A selection can't be pasted over in a terminal agent: clear the input line first.
@@ -459,6 +453,16 @@ final class Rewriter {
         show(.init(icon: .error, text: "\(short) Your text is unchanged.", actions: [again]), at: spot, for: 10)
     }
 
+    /// The text changed while it was being rewritten: leave it, and offer the rewrite to copy.
+    private func showEdited(_ rewrite: String, at spot: Place) {
+        let copy = CapsuleContent.Action(title: "Copy Rewrite") {
+            Clipboard.copy(rewrite)
+            self.capsule.hide()
+        }
+        let text = "You edited the text while it was being rewritten, so it wasn't replaced"
+        show(.init(icon: .warning, text: text, actions: [copy]), at: spot, for: 10)
+    }
+
     private func couldNotReplace(_ finished: Finished, at spot: Place) {
         guard let capture = finished.capture else { return }
         let back = CapsuleContent.Action(title: "Go Back and Replace") {
@@ -500,7 +504,7 @@ final class Rewriter {
         // Esc can be registered once only: the question takes it from the rewrite's cancel key and gives it back.
         let holdsEsc = Hotkeys.shared.isSet("busy")
         if holdsEsc { Hotkeys.shared.clear("busy") }
-        defer { if holdsEsc { Hotkeys.shared.set("busy", [(Shortcut(kVK_Escape, 0), { [weak self] in self?.cancelRewrite() })]) } }
+        defer { if holdsEsc { holdEscToCancel() } }
         Hotkeys.shared.set("ask", keys)  // caught only while the capsule is asking
 
         let timeout = Task {

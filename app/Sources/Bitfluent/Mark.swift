@@ -19,7 +19,6 @@ extension Color {
     static let good = Color(light: hex(0x15772F), dark: hex(0x3DD968))
     static let caution = Color(light: hex(0xB85F00), dark: hex(0xFFB340))
     static let bad = Color(light: hex(0xD42A20), dark: hex(0xFF6961))
-    static let star = Color(light: hex(0xB85F00), dark: hex(0xFFB340))
 }
 
 /// The "Settle" mark, rambling speech settling into a clear line, in an 18-point box.

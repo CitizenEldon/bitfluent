@@ -44,10 +44,16 @@ enum TerminalInput {
         }
     }
 
-    /// The agent's current input, from the screen text.
-    static func input(in screen: String) -> String? {
+    /// The screen's lines, without the blank ones at the bottom.
+    private static func lines(of screen: String) -> [String] {
         var lines = screen.replacingOccurrences(of: "\u{00A0}", with: " ").components(separatedBy: "\n")
         while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
+        return lines
+    }
+
+    /// The agent's current input, from the screen text.
+    static func input(in screen: String) -> String? {
+        let lines = Self.lines(of: screen)
         func inner(_ line: String) -> String { line.trimmingCharacters(in: CharacterSet(charactersIn: " │┃|\t")) }
         func isRule(_ line: String) -> Bool {
             let t = line.trimmingCharacters(in: .whitespaces)
@@ -103,13 +109,11 @@ enum TerminalInput {
     /// and Hermes show it), else the few lines just above. Returns the matching part of the line, which the
     /// engine maps to a model the way it maps picker labels; nil when no line names a model.
     static func modelLabel(in screen: String, input: String) -> String? {
-        var lines = screen.replacingOccurrences(of: "\u{00A0}", with: " ").components(separatedBy: "\n")
-        while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
-        let squeeze = { (s: String) in s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-        let head = String(squeeze(input).prefix(16)), tail = String(squeeze(input).suffix(16))
+        let lines = Self.lines(of: screen)
+        let head = String(input.squeezed.prefix(16)), tail = String(input.squeezed.suffix(16))
         let lowest = max(0, lines.count - 60)
-        let start = (lowest..<lines.count).last { !head.isEmpty && squeeze(lines[$0]).contains(head) }
-        let end = start.flatMap { s in (s..<lines.count).last { squeeze(lines[$0]).contains(tail) } } ?? start
+        let start = (lowest..<lines.count).last { !head.isEmpty && lines[$0].squeezed.contains(head) }
+        let end = start.flatMap { s in (s..<lines.count).last { lines[$0].squeezed.contains(tail) } } ?? start
         let below = end.map { Array(lines[($0 + 1)...]) } ?? Array(lines.suffix(12))
         let above = start.map { Array(lines[max(0, $0 - 3)..<$0].reversed()) } ?? []
         // An agent's own "mode · model" line just under its input (OpenCode: "Build · Big Pickle OpenCode"),
@@ -138,7 +142,7 @@ enum TerminalInput {
     /// A status line without its box-drawing and bar characters ("─╯", "[░░░░]").
     private static func tidy(_ line: String) -> String {
         let kept = String(String.UnicodeScalarView(line.unicodeScalars.filter { !(0x2500...0x259F).contains($0.value) }))
-        let words = kept.replacingOccurrences(of: "[]", with: "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let words = kept.replacingOccurrences(of: "[]", with: "").squeezed
         return words.trimmingCharacters(in: CharacterSet(charactersIn: " ·-|"))
     }
 
@@ -163,8 +167,7 @@ enum TerminalInput {
     static func shows(_ text: String, in app: NSRunningApplication) async -> Bool? {
         try? await Task.sleep(for: .milliseconds(250))
         guard let screen = await screen(of: app) else { return nil }
-        let squeeze = { (s: String) in s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-        let want = String(squeeze(text).prefix(24))
-        return squeeze(input(in: screen) ?? "").hasPrefix(want) || squeeze(screen).contains(want)
+        let want = String(text.squeezed.prefix(24))
+        return (input(in: screen) ?? "").squeezed.hasPrefix(want) || screen.squeezed.contains(want)
     }
 }

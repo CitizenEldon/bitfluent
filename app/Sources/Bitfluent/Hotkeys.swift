@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import os
 import SwiftUI
 
 /// A key with modifiers, stored as Carbon values.
@@ -106,7 +107,7 @@ final class Hotkeys {
     static let shared = Hotkeys()
 
     private var handlers: [UInt32: () -> Void] = [:]
-    private var refs: [String: [EventHotKeyRef]] = [:]
+    private var registered: [String: [(id: UInt32, ref: EventHotKeyRef)]] = [:]
     private var nextID: UInt32 = 1
 
     private init() {
@@ -130,9 +131,12 @@ final class Hotkeys {
 
     /// Registers `shortcuts` as one named group, replacing the group's earlier keys.
     func set(_ group: String, _ shortcuts: [(Shortcut, () -> Void)]) {
-        for ref in refs[group] ?? [] { UnregisterEventHotKey(ref) }
+        for (id, ref) in registered[group] ?? [] {
+            UnregisterEventHotKey(ref)
+            handlers[id] = nil
+        }
         var failures: [Shortcut] = []
-        refs[group] = shortcuts.compactMap { shortcut, handler in
+        registered[group] = shortcuts.compactMap { shortcut, handler in
             let id = nextID
             nextID += 1
             var ref: EventHotKeyRef?
@@ -144,7 +148,7 @@ final class Hotkeys {
                 return nil
             }
             handlers[id] = handler
-            return ref
+            return (id, ref)
         }
         if group == "actions" {
             failed = failures
@@ -155,7 +159,7 @@ final class Hotkeys {
 
     func clear(_ group: String) { set(group, []) }
 
-    func isSet(_ group: String) -> Bool { !(refs[group] ?? []).isEmpty }
+    func isSet(_ group: String) -> Bool { !(registered[group] ?? []).isEmpty }
 }
 
 /// A button that shows a shortcut and records a new one when clicked.
@@ -221,8 +225,6 @@ extension Notification.Name {
     static let shortcutsChanged = Notification.Name("shortcutsChanged")
     static let hotkeysRegistered = Notification.Name("hotkeysRegistered")
 }
-
-import os
 
 nonisolated enum Log {
     static let app = Logger(subsystem: "io.github.citizeneldon.Bitfluent", category: "app")
