@@ -119,7 +119,8 @@ def assemble(target: Target, pack: Pack) -> Guidance:
     """Concatenate the target's reading files, unabridged, in their fixed order."""
     _ = pack.index  # raises when there is no pack at all
     if not any(name.startswith(f"{VIEW}/") for name in pack.views.get("files", {})):
-        raise RuntimeError(f"the guidance pack at {pack.root} has no views/{VIEW} files; update prompting-guides")
+        raise RuntimeError(f"the guidance pack at {pack.root} has no views/{VIEW} files yet: Bitfluent "
+                           "updates its own pack when it starts; a pack kept by prompting-guides needs that tool updated")
     texts, sources, missing = [], [], []
     for rel, parts in pack.files_for(target):
         for part in parts:

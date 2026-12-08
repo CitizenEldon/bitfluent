@@ -191,7 +191,7 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 | `POST /v1/guides/install` | | starts installing or updating the pack in the background |
 | `GET /v1/guides/status` | | `state` (`idle`, `running`, `done`, `failed`), `labs` (`lab`, `name`, `done`, `total`, `failed`), `pages`, `generated_at`, `path`, `managed_by` (`app` or `prompting-guides`), `error` |
 
-The pack is `~/.agents/skills/prompting-guides` when it exists (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and updates while it runs (hourly signal check, daily full refresh). The custom provider is any OpenAI-compatible Chat Completions endpoint.
+The pack is `~/.agents/skills/prompting-guides` when it exists (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and updates while it runs (hourly signal check, daily full refresh; at once when the pack has no `views/rewrite/`, as after an update from 0.1.7). The custom provider is any OpenAI-compatible Chat Completions endpoint.
 
 ## Later
 - A Developer ID (paid Apple Developer account) to notarize the app: removes the Gatekeeper "Open Anyway" step on first install. Until then the app is signed with a self-signed identity kept on the maintainer's Mac.

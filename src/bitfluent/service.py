@@ -307,6 +307,8 @@ def serve(app: bool = False) -> None:
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     print(json.dumps({"port": httpd.server_port}), flush=True)
     threading.Thread(target=warm, daemon=True).start()
+    if guides.outdated():  # the rewriter can't use it: bring it up to date now, not at the hourly pass
+        Handler.guides.start(full=True)
     if guides.app_owned():
         Handler.guides.keep_current(lambda: bool(engine.cfg.get("guidance", {}).get("auto_update", True)))
     for _ in sys.stdin:  # the app may send nothing more; EOF means it quit

@@ -30,6 +30,11 @@ def app_owned() -> bool:
     return pack_path() == APP_PACK
 
 
+def outdated() -> bool:
+    """The app's own pack was written before packs had reading files for the rewriter."""
+    return app_owned() and (APP_PACK / "index.json").exists() and not (APP_PACK / "views" / "rewrite").is_dir()
+
+
 class Guides:
     """Install and update state for the app-owned pack; one per engine."""
 
