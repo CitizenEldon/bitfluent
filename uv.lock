@@ -646,7 +646,7 @@ wheels = [
 [[package]]
 name = "prompting-guides"
 version = "0.1.0"
-source = { git = "https://github.com/CitizenEldon/prompting-guides#d85556315ae7c0f591f5157a2c2cf96ccd3f6393" }
+source = { git = "https://github.com/CitizenEldon/prompting-guides#b46335c0227ff638e278c164a64ff1ae70a65bc3" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "markdown-it-py" },
