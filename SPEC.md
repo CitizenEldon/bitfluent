@@ -2,16 +2,16 @@
 
 ## What it does
 
-The user dictates into a prompt field (mostly the Claude and ChatGPT desktop apps, sometimes a browser or terminal agent), selects all, and presses one hotkey. The selection is replaced by a rewrite that follows the official prompting guidance for the model the prompt is going to. Nothing else to approve.
+The user dictates into a prompt field (mostly in the Claude and ChatGPT desktop apps, sometimes in a browser or a terminal agent) and presses one hotkey. Bitfluent replaces the selection, or the whole field when nothing is selected, with a rewrite that follows the official prompting guidance for the model the prompt is going to. During a rewrite the user approves nothing; the one exception is choosing the model when Bitfluent can't determine it (§9, Asking first).
 
 **Design decisions**
-- API keys, not subscriptions, for every model call. Use each lab's recommended API.
-- No preview and no diff. The text box the user typed into is the preview: they read the rewrite there before pressing Enter. The tool never presses Enter.
-- A small indicator while the rewrite runs.
-- Missing details: the rewrite never adds an ask-first line. With "Before you start, ask me…" the target model replies with questions instead of an answer.
-- Context from the conversation: Accessibility first, then on-device OCR of the front window.
-- The hotkey is the main path. A separate dictation app does the dictation.
-- Larger rewriting models are fine if they're worth the wait.
+- Every model call uses an API key, not a subscription, and the API each lab recommends.
+- No preview and no diff. The text box the user typed into is the preview: the user reads the rewrite there before pressing Enter. Bitfluent never presses Enter.
+- A small indicator (the capsule, §9) shows while the rewrite runs.
+- When the draft lacks details, the rewrite never adds a line such as "Before you start, ask me…", because with that line the target model replies with questions instead of an answer.
+- Context from the conversation is read through Accessibility, or by on-device OCR of the front window when Accessibility gives no text (§6).
+- The hotkey is the main way to start a rewrite. Dictation is done by a separate dictation app, not by Bitfluent.
+- A larger, slower rewriter model is acceptable when its rewrites are better enough to justify the wait.
 
 ## Components
 
@@ -26,12 +26,12 @@ eval/                   model comparison harness (data, runs, reports Git-ignore
 ### 1. Engine
 - Python, managed with `uv`, using the official SDKs: `anthropic`, `openai`, `google-genai`. It is an HTTP service on `127.0.0.1` that requires a random bearer token, and it keeps clients and HTTP connections warm.
 - **In the app** it runs as a child process that gets its keys from the app in memory (§9, §10).
-- **For development and the eval** it runs as a LaunchAgent (`bitfluent install-agent`) on a fixed port, with its token in a 0600 file under `~/Library/Application Support/Bitfluent/`. At start it reads the keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). No key ever goes into an environment variable, a file or a log. A CLI (`bitfluent rewrite --target … < draft.txt`) calls this service.
+- **For development and the eval** it runs as a LaunchAgent (`bitfluent install-agent`) on a fixed port, with its token in a 0600 file under `~/Library/Application Support/Bitfluent/`. At start it reads the keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). In either mode no key ever goes into an environment variable, a file or a log. A CLI (`bitfluent rewrite --target … < draft.txt`) calls this service.
 - `POST /v1/rewrite`: input is the text, the detected surface (bundle ID, URL, terminal process), the model label read from the app's picker if any, and optional context. Output is the rewrite, target, rewriter model, latency, token usage and cost.
 - Every original and rewrite is appended to a local `history.jsonl`, which "restore original", History and Stats read. The file rotates at 5 MB with three older files kept; Settings can limit how many days are kept. Logs go to `~/Library/Logs/Bitfluent/`.
 
 ### 2. Targets
-Detect the lab and the **surface** (where the prompt is typed) from the app, URL or terminal agent; then the model from the picker label. Without a readable label, use the model the terminal agent is configured for (`~/.codex/config.toml`, `~/.claude/settings.json`), then the surface's default, then the lab's. Each target carries a surface tag (`chatgpt`, `codex`, `claude-code`, `claude-app`, `antigravity`, `gemini-app`, `gemini-cli`, `grok-build`, `grok-bot`, `muse-code`, `qwen-code`, `opencode`, `hermes`, `chat`) that selects environment-specific guidance.
+The engine detects the lab and the **surface** (where the prompt is typed) from the app, URL or terminal agent, then the model from the picker label. Without a readable label, it uses the model the terminal agent is configured for (`~/.codex/config.toml`, `~/.claude/settings.json`), then the surface's default, then the lab's. When neither a label nor a configured model is found, the app asks the user first and uses these defaults only if asking is turned off (§9). Each target carries a surface tag (`chatgpt`, `codex`, `claude-code`, `claude-app`, `antigravity`, `gemini-app`, `gemini-cli`, `grok-build`, `grok-bot`, `muse-code`, `qwen-code`, `opencode`, `hermes`, `chat`) that selects environment-specific guidance.
 
 | Lab | Surfaces | Picker labels (examples) | Default target |
 |---|---|---|---|
@@ -45,14 +45,14 @@ Detect the lab and the **surface** (where the prompt is typed) from the app, URL
 In a terminal, the model an agent shows on screen (its status lines below the input, else the three lines above) is read like a picker label and wins over the agent's config file.
 
 ### 3. Guidance
-- **Source:** the `prompting-guides` pack (`~/.agents/skills/prompting-guides`), built and kept current by the separate [prompting-guides](https://github.com/CitizenEldon/prompting-guides) tool, or the app's own copy of it (§10). The pack holds the labs' pages verbatim and, under `views/rewrite/`, reading files of the passages that bear on wording a typed request, copied word for word. The rewriter only reads them, and re-reads them when the watcher updates them. No hand distillation.
-- **Selection per target:** three reading files in a fixed order: the lab's general file (for FLUX, its image-prompt file), the target model's file, and the file of the product the prompt is typed into. That last file belongs to the lab that runs the product, so Claude Opus 5.5 in Antigravity gets Anthropic's general and model files and Google's Antigravity file. Passages marked for other models are left out of every file. A product mode that picks the model for each request, such as the Gemini app's "Auto", gets no model file. When the pack holds no such passage for the target, the rewriter gets the rewrite instructions alone, and the rewrite's result and history record say so (`guidance.gap`). A pack without `views/rewrite/` is an error.
+- **Source:** the `prompting-guides` pack (`~/.agents/skills/prompting-guides`), built and kept current by the separate [prompting-guides](https://github.com/CitizenEldon/prompting-guides) tool, or the app's own copy of it (§10). The pack holds the labs' pages verbatim and, under `views/rewrite/`, reading files of the passages that bear on wording a typed request, copied word for word. The engine only reads these files, and re-reads them when the pack's watcher updates them. Nobody summarises or edits the guidance by hand.
+- **Selection per target:** three reading files in a fixed order: the lab's general file (for FLUX, its image-prompt file), the target model's file, and the file of the product the prompt is typed into. That last file belongs to the lab that runs the product, so Claude Opus 5.5 in Antigravity gets Anthropic's general and model files and Google's Antigravity file. Passages marked for other models are left out of every file. A product mode that picks the model for each request, such as the Gemini app's "Auto", gets no model file. When the pack holds no such passage for the target, the rewriter gets the rewrite instructions alone, and the rewrite's result and history record say so (`guidance.gap`). A pack without `views/rewrite/` is an error: rewrites fail until it is updated (the app's own pack is updated at once, §10).
 - **Prompt layout for caching:** the stable prefix is the rewrite core plus the guidance for the target. The draft and context come after it.
 
 ### 4. Rewrite core
 The rewriter's instructions are `prompts/rewrite_core.md`, and `prompts/rewrite_image.md` for image targets. The draft is framed in `<draft>` tags and declared to be addressed to the target model: without that framing a small model sometimes answers the draft instead of rewriting it. The rules name the faithfulness errors every model tends to make: verbs strengthened ("I did outreach" became "I ran outreach"), requirements added ("check the resume so the details match"), and reasons dropped.
 
-Strip the tags before pasting. If the tags are missing or the output looks like an answer rather than a rewrite, leave the user's text unchanged and show an error in the indicator.
+The rewriter returns the rewrite inside `<rewrite>` tags, which the engine removes before the app puts the rewrite in the text box. If the `<rewrite>` tags are missing or the output looks like an answer rather than a rewrite, the user's text stays unchanged and the capsule shows an error.
 
 ### 5. Backends (API keys; verify parameter names against current docs)
 **Anthropic, Messages API** (official SDK; load the `claude-api` skill first)
@@ -150,11 +150,11 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 - **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
 
 ### 10. Engine API (app mode)
-`bitfluent serve --app` binds `127.0.0.1` on a free port, takes its bearer token from `BITFLUENT_TOKEN`, reads one JSON line of keys from stdin, then prints one JSON line `{"port": N}` to stdout when listening (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; missing or empty = not set), and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
+`bitfluent serve --app` binds `127.0.0.1` on a free port and takes its bearer token from `BITFLUENT_TOKEN`. It reads one JSON line of keys from stdin (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; a missing or empty value means that provider has no key), prints one JSON line `{"port": N}` to stdout once it is listening, and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
 
 | Method and path | Body or query | Returns |
 |---|---|---|
-| `GET /v1/health` | | `version`, `providers` (those with a key), `rewriter`, `rules`, `pack` (`pack` = its folder, `pages`, `labs`, `generated_at`; null when there is none) |
+| `GET /v1/health` | | `version`, `providers` (those with a key), `rewriter`, `rules`, `pack` (an object with `pack` = the pack's folder, `pages` and `labs` = counts, `generated_at`; null when no pack is installed) |
 | `POST /v1/target` | `surface`, `model_label`, `lab` (as `/v1/rewrite`) | `target` (with `source`: label, configured, chosen or default), `rewriter` (with `rule` when a rule applied), `known` (bool), `candidates` (text models of the target's lab, default first: `id`, `name`), `typical_latency_ms` (median of the rewriter's last 20) |
 | `POST /v1/rewrite` | `text`, `surface`, `model_label`, `context`, `lab`, optional `model_key` (from the ask step) and `request_id` (for cancelling) | `rewrite`, `target`, `rewriter`, `guidance` (`sources`, and `gap` when the pack held nothing for the target), `usage`, `cost_usd`, `latency_ms`, `id` (history entry), `words` (`original`, `rewrite`); on failure `error` and `error_kind` |
 | `GET /v1/history` | `limit`, `before` (id) | entries, newest first: `id`, `time`, `ok`, `app`, `target`, `rewriter`, `original`, `rewrite`, `error`, `latency_ms`, `cost_usd`, `words` |
