@@ -317,7 +317,8 @@ def lab_and_model_from_label(label: str) -> tuple[str, str] | None:
         return found
     for lab in LABELS:
         picked = model_from_label(lab, label)
-        if picked:
+        # "Auto" is the Gemini app's mode: a known target only on Google's surfaces (SPEC §2).
+        if picked and picked != "@gemini-app-auto":
             return lab, picked
     return None
 
