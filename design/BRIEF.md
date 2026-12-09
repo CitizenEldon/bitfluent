@@ -2,7 +2,7 @@
 
 ## Goal
 
-Design the macOS app for **Bitfluent**, the product currently built as `prompt_revision`. Round 1 is three contrasting design directions, each shown on the same key screens, so the owner can pick one. Once a direction is picked, round 2 designs every screen in it.
+Design the macOS app for **Bitfluent**. Round 1 produces three contrasting design directions, each shown on the same key screens, so that the owner can pick one. Round 2 then designs every screen in the picked direction.
 
 ## The product
 
@@ -10,14 +10,14 @@ Bitfluent rewrites a prompt in place, just before it is sent to an AI model.
 
 1. You dictate or type a rough prompt into any app: the ChatGPT, Claude or Gemini apps, Codex, Claude Code in a terminal, or a web chat.
 2. You press a hotkey (⌃⌥⌘R today).
-3. Bitfluent reads the text and works out which lab and model it's going to. It uses the app, the model picker's label and the terminal agent's config.
-4. It rewrites the prompt with a fast rewriter model, using that lab's official prompting guide verbatim. The guide comes from a companion library called prompting-guides.
-5. It pastes the result back in place, 5–15 seconds later.
+3. Bitfluent reads the text and works out which lab and model it's going to, from the app, the model picker's label and the terminal agent's configuration.
+4. A fast rewriter model rewrites the prompt. Its instructions include, word for word, the passages of that lab's official prompting guidance that bear on wording a request. The passages come from a companion library called prompting-guides.
+5. Bitfluent puts the rewrite in place of the text, 5–15 seconds after the hotkey.
 6. ⌃⌥⌘Z restores the original. ⌃⌥⌘V pastes the last rewrite again.
 
-It keeps the user's meaning, facts and constraints and adds nothing they didn't ask for. It is a quiet utility: most of the time the user sees only the hotkey result.
+The rewrite keeps the user's meaning, facts and constraints and adds nothing they didn't ask for. Bitfluent is a quiet utility: most of the time the user sees only the rewritten text.
 
-Read `SPEC.md` (sections "What it does" and "Later") and `README.md` in this repository for the full behaviour. "Packaging and desktop app" under "Later" holds the requirements this design must meet. `hammerspoon/prompt_revision.lua` shows today's on-screen feedback, a small "Rewriting…" pill.
+Read `SPEC.md` ("What it does" and §9, "Mac app") and `README.md` in this repository for the full behaviour. §9 holds the requirements this design must meet.
 
 ## Decisions already made (don't reopen)
 
@@ -33,7 +33,7 @@ For each direction, show:
 2. **Menu-bar menu:** status, last rewrite, the target it detected, quick actions and the way into the window.
 3. **History and settings window:**
    - History: original vs rewrite, target, time, cost.
-   - Settings: the screens listed in SPEC "Later" (targets and labs, rewriter model and effort per lab, tested apps list, shortcuts, start at login, API keys stored in Keychain, guidance library status).
+   - Settings: targets and labs, rewriter model and effort per lab, the list of tested apps, shortcuts, start at login, API keys stored in the Keychain, and guidance library status.
    - Show the main History view and at least two Settings panes.
 4. **First run:**
    - Welcome.
@@ -42,7 +42,7 @@ For each direction, show:
    - Installing the guidance library.
    - A first test rewrite.
 
-Give each direction a name and a one-paragraph rationale, with its main strength and its main cost. End with one comparison page and your recommendation.
+Give each direction a name and a one-paragraph rationale that states its main strength and its main cost. End with one comparison page and your recommendation.
 
 **Format:**
 - High-fidelity mockups as HTML/CSS. Draw them at real macOS sizes, in light and dark mode, and use SF Pro and SF Symbols where possible.
