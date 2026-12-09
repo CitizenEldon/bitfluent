@@ -1,6 +1,6 @@
 # Bitfluent
 
-A Mac menu-bar app that rewrites a prompt in place for the AI model it's going to. Type or dictate into an app such as ChatGPT, Claude or Antigravity, press **⌃⌥⌘R**, and Bitfluent replaces your text with a rewrite that follows the official prompting guidance of the lab that makes the model. The rewrite keeps your meaning and facts and drops filler. Bitfluent never presses Send: you read the rewrite in the box and send it yourself.
+A Mac menu-bar app that rewrites a prompt in place for the AI model it's going to. Type or dictate into an app such as ChatGPT, Claude or Antigravity, press **⌃⌥⌘R**, and Bitfluent replaces your text with a rewrite that follows the official prompting guidance of the lab that makes that target model. The rewrite keeps your meaning and facts and drops filler. Bitfluent never presses Send: you read the rewrite in the box and send it yourself.
 
 | Shortcut | Action |
 |---|---|
@@ -8,9 +8,9 @@ A Mac menu-bar app that rewrites a prompt in place for the AI model it's going t
 | ⌃⌥⌘Z | Put the original back |
 | ⌃⌥⌘V | Paste the last rewrite |
 
-You can change the shortcuts in Settings › Shortcuts.
+These are the default shortcuts; you can change them in Settings › Shortcuts.
 
-While it works, a small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten · Undo". When Bitfluent can't read which model the app is set to, it asks before rewriting: Return accepts its best guess, a number key picks another model, and Esc cancels. The menu-bar icon opens one window with History, Stats and Settings. The rewriter is the model that writes the rewrite. In Settings › Rewriter you choose the default rewriter and, optionally, rules that assign a different rewriter to particular target models, such as "Claude Fable 5.2 in Claude Code → Gemini 4 Neon at high effort".
+While it works, a small capsule on the text box shows "Rewriting prompt", then "Prompt rewritten · Undo". When Bitfluent can't read which model the app is set to, it asks before rewriting: Return accepts its best guess, a number key picks another model from the list it shows, and Esc cancels. While a rewrite is running, Esc or the capsule's X stops it and leaves your text as it was. The menu-bar icon opens one window with History, Stats and Settings. The rewriter is the model that writes the rewrite. In Settings › Rewriter you choose the default rewriter and, optionally, rules that assign a different rewriter to particular target models, such as "Claude Fable 5.2 in Claude Code → Gemini 4 Neon at high effort".
 
 ## Install
 
@@ -35,12 +35,12 @@ Each rewrite sends your prompt, a few recent messages from the same window (for 
 
 | Where | Result |
 |---|---|
-| ChatGPT app, Chat | Rewrite, undo, paste last, and Send sends the rewritten text |
+| ChatGPT app, Chat | Rewrite, undo, paste last; pressing Send sends the rewritten text |
 | ChatGPT app, Work | Rewrite in place |
-| Antigravity | Rewrite (pasted over your text), Esc stops it |
-| Claude app | Rewrite, undo, Esc or the bubble's X stops it |
+| Antigravity | Rewrite (pasted over your text), Esc stops a running rewrite |
+| Claude app | Rewrite, undo, Esc or the capsule's X stops a running rewrite |
 | Grok Build, Grok Bot | Rewrite and undo |
-| Terminal agents in Ghostty: Claude Code, Codex, Antigravity CLI, Grok, Muse, OpenCode, Hermes | Rewrite with nothing selected, undo, paste last, Esc stops it; the model is read from the agent's screen |
+| Terminal agents in Ghostty: Claude Code, Codex, Antigravity CLI, Grok, Muse, OpenCode, Hermes | Rewrite with nothing selected, undo, paste last, Esc stops a running rewrite; the model is read from the agent's screen |
 | Browsers, Qwen Code, other terminals | Not tested |
 
 ## Build from source
@@ -52,6 +52,6 @@ app/engine.sh                                   # the Python engine the app embe
 ENGINE_DIR=$PWD/app/build/engine app/build.sh   # app/build/Bitfluent.app (ad hoc; SIGN_IDENTITY to sign)
 ```
 
-The engine is also a command-line tool. Run `uv sync` and `.venv/bin/bitfluent install-agent`, which starts a separate local service (a LaunchAgent) that reads keys; only this command-line setup uses 1Password with the 1Password CLI from the `op://` references under `[keys]` in `config.toml`. Then `.venv/bin/bitfluent rewrite --target anthropic:"Opus 5.5" draft.txt` rewrites `draft.txt` through that service. `SPEC.md` describes the design and the app's engine API. `eval/` compares rewriter models on your own prompts and keeps its data on your Mac.
+The engine is also a command-line tool. Run `uv sync` and `.venv/bin/bitfluent install-agent`, which starts a separate local service (a LaunchAgent). That service reads its keys with the 1Password CLI from the `op://` references under `[keys]` in `config.toml`; the app never uses 1Password and keeps its keys in the Keychain. Then `.venv/bin/bitfluent rewrite --target anthropic:"Opus 5.5" draft.txt` rewrites `draft.txt` through that service. `SPEC.md` describes the design and the app's engine API. `eval/` compares rewriter models on your own prompts and keeps its data on your Mac.
 
 MIT licence. The prompting guides belong to their labs. This repository holds none of their pages; each install downloads the pages for its own use.
