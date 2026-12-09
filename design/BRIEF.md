@@ -8,7 +8,7 @@ Design the macOS app for **Bitfluent**. Round 1 produces three contrasting desig
 
 Bitfluent rewrites a prompt in place, just before it is sent to an AI model.
 
-1. You dictate or type a rough prompt into any app: the ChatGPT, Claude or Gemini apps, Codex, Claude Code in a terminal, or a web chat.
+1. You dictate or type a rough prompt into an app, such as the ChatGPT, Claude or Gemini apps, Codex, Claude Code in a terminal, or a web chat.
 2. You press a hotkey (⌃⌥⌘R today).
 3. Bitfluent reads the text and works out which lab and model it's going to, from the app, the model picker's label and the terminal agent's configuration.
 4. A fast rewriter model rewrites the prompt. Its instructions include, word for word, the passages of that lab's official prompting guidance that bear on wording a request. The passages come from a companion library called prompting-guides.
@@ -29,16 +29,16 @@ Read `SPEC.md` ("What it does" and §9, "Mac app") and `README.md` in this repos
 
 For each direction, show:
 
-1. **Rewriting feedback in place:** the HUD or pill shown while rewriting and on finishing. Show the in-progress, done (with undo available), error and "couldn't tell which model, here's my guess" states. Show it over a realistic ChatGPT or Claude window.
+1. **Rewriting feedback in place:** the HUD or pill shown while rewriting and on finishing. Show the in-progress, done (with undo available) and error states, and the question asked before rewriting when Bitfluent can't read the model, with its best guess first. Show it over a realistic ChatGPT or Claude window.
 2. **Menu-bar menu:** status, last rewrite, the target it detected, quick actions and the way into the window.
 3. **History and settings window:**
    - History: original vs rewrite, target, time, cost.
-   - Settings: targets and labs, rewriter model and effort per lab, the list of tested apps, shortcuts, start at login, API keys stored in the Keychain, and guidance library status.
+   - Settings: targets and labs, the default rewriter model and effort, rules that assign another rewriter to a target model or lab, the list of tested apps, shortcuts, start at login, API keys stored in the Keychain, and guidance library status.
    - Show the main History view and at least two Settings panes.
 4. **First run:**
    - Welcome.
-   - Granting Accessibility, plus Screen Recording for the OCR fallback.
-   - Adding one API key.
+   - Granting Accessibility, plus the optional Screen Recording, which lets Bitfluent read a window by on-device text recognition (OCR) when the app exposes no text.
+   - Adding at least one API key.
    - Installing the guidance library.
    - A first test rewrite.
 
