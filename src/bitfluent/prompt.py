@@ -10,6 +10,7 @@ from .targets import Target
 
 CORE_FILE = paths.PROMPTS / "rewrite_core.md"
 IMAGE_CORE_FILE = paths.PROMPTS / "rewrite_image.md"  # image models (FLUX)
+POWER_CORE_FILE = paths.PROMPTS / "rewrite_power.md"  # power mode: a fuller brief, with liberties
 NO_GUIDANCE = "No guidance is supplied for this target. Follow only the instructions below."
 _REWRITE = re.compile(r"<rewrite>(.*?)</rewrite>", re.DOTALL)
 _ANSWER_OPENERS = re.compile(
@@ -52,8 +53,9 @@ def build(target: Target, guidance: str, draft: str, context: str = "", template
     return Prompt(system=system, user="\n\n".join(parts), cache_key=key)
 
 
-def extract(output: str, draft: str) -> str:
-    """Return the rewrite, or raise RewriteRejected if it isn't safe to paste."""
+def extract(output: str, draft: str, power: bool = False) -> str:
+    """Return the rewrite, or raise RewriteRejected if it isn't safe to paste. A power rewrite is
+    meant to be longer than its draft, so the length check is skipped for it."""
     matches = _REWRITE.findall(output or "")
     if not matches:
         raise RewriteRejected("the model didn't return a rewrite")
@@ -63,6 +65,13 @@ def extract(output: str, draft: str) -> str:
     if _ANSWER_OPENERS.match(text) and not _ANSWER_OPENERS.match(draft.strip()):
         raise RewriteRejected("the model answered the draft instead of rewriting it")
     # A rewrite much longer than a short draft is almost always an answer, not an edit.
-    if len(text) > 3 * len(draft) + 600:
+    if not power and len(text) > 3 * len(draft) + 600:
         raise RewriteRejected("the output is far longer than the draft; it looks like an answer")
     return text
+
+
+def tag(output: str, name: str) -> str:
+    """The text of the last <name> tag in a power rewrite's output; "" when absent or "none"."""
+    found = re.findall(rf"<{name}>(.*?)</{name}>", output or "", re.DOTALL)
+    text = found[-1].strip() if found else ""
+    return "" if text.lower() == "none" else text

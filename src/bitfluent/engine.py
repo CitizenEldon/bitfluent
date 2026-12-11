@@ -248,8 +248,12 @@ class Engine:
         cache_ttl: str = "",
         model_key: str = "",
         request_id: str = "",
+        mode: str = "",
     ) -> dict[str, Any]:
         started = time.monotonic()
+        power = mode == "power"
+        if power and core_template is None:
+            core_template = prompt.POWER_CORE_FILE.read_text()
         target = self.target_for(surface, model_label, lab)
         if model_key:
             target = self.chosen_target(target, model_key)
@@ -281,7 +285,11 @@ class Engine:
             result["model_latency_ms"] = comp.latency_ms
             result["cost_usd"] = pricing.cost(rw["model"], comp.usage, self.cache_ttl(rw["model"], cache_ttl))
             result["raw"] = comp.text
-            result["rewrite"] = prompt.extract(comp.text, text)
+            result["rewrite"] = prompt.extract(comp.text, text, power)
+            if power:
+                result["mode"] = "power"
+                result["liberty"] = prompt.tag(comp.text, "liberty")
+                result["flip"] = prompt.tag(comp.text, "flip")
             result["ok"] = True
         except (prompt.RewriteRejected, BackendError, RuntimeError) as exc:
             result["error"] = str(exc)

@@ -185,6 +185,7 @@ class Handler(BaseHTTPRequestHandler):
                 cache_ttl=ttl,
                 model_key=body.get("model_key", ""),
                 request_id=str(body.get("request_id") or ""),
+                mode=body.get("mode", ""),
             )
             return self._send(200, result)
         if path == "/v1/target":
