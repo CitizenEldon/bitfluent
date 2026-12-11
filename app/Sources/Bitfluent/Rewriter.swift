@@ -150,6 +150,7 @@ final class Rewriter {
     private var capsulePlace: Place?
 
     private func run(_ work: @escaping () async -> Void) {
+        returnCheck?.cancel()
         busy = true
         current = Task {
             await work()
@@ -361,11 +362,17 @@ final class Rewriter {
             }
             let outcome = await Replace.write(rewrite, over: box.range, of: box.value, in: element, app: capture.app)
             AppCatalog.shared.record(surface: request.surface, appName: capture.appName, readsPicker: readPicker, outcome: outcome)
+            let written = (box.value as NSString).replacingCharacters(in: box.range, with: rewrite)
             guard outcome != .failed else {
                 last = finished
+                // The user switched away: a background app may not show the new text until it's in
+                // front again, so check when they come back instead of reporting a failure now.
+                if NSWorkspace.shared.frontmostApplication?.processIdentifier != capture.app.processIdentifier {
+                    return checkOnReturn(finished, written: written, element: element)
+                }
                 return couldNotReplace(finished, at: spot)
             }
-            finished.written = (box.value as NSString).replacingCharacters(in: box.range, with: rewrite)
+            finished.written = written
         } else if moved {
             last = finished
             return couldNotReplace(finished, at: spot)
@@ -461,6 +468,41 @@ final class Rewriter {
         }
         let text = "You edited the text while it was being rewritten, so it wasn't replaced"
         show(.init(icon: .warning, text: text, actions: [copy]), at: spot, for: 10)
+    }
+
+    private var returnCheck: Task<Void, Never>?
+
+    /// Waits until the user is back in the app, then reports what the box holds: the rewrite (done,
+    /// with Undo) or not (the usual "couldn't replace" offer). A new rewrite drops the wait.
+    private func checkOnReturn(_ finished: Finished, written: String, element: AX) {
+        guard let capture = finished.capture else { return }
+        Log.app.info("replace: unconfirmed while \(capture.appName, privacy: .public) is in the background; checking when it's in front")
+        returnCheck?.cancel()
+        returnCheck = Task { [weak self] in
+            let pid = capture.app.processIdentifier
+            // Polled, so a new rewrite can cancel the wait; gives up after an hour.
+            for _ in 0..<7200 where NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+                try? await Task.sleep(for: .milliseconds(500))
+                if Task.isCancelled { return }
+            }
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            var arrived = false
+            for _ in 0..<10 where !Task.isCancelled && !arrived {
+                try? await Task.sleep(for: .milliseconds(150))
+                let now = element.value?.settled
+                arrived = now == written.settled || now?.contains(finished.rewrite.settled) == true
+            }
+            guard let self, !Task.isCancelled else { return }
+            Log.app.info("replace: on return the box holds the rewrite: \(arrived ? "yes" : "no", privacy: .public)")
+            AppCatalog.shared.record(surface: finished.request.surface, appName: capture.appName, readsPicker: self.readPicker,
+                                     outcome: arrived ? .replaced : .failed)
+            guard arrived else { return self.couldNotReplace(finished, at: self.place(for: capture)) }
+            var done = finished
+            done.written = written
+            self.last = done
+            let undo = CapsuleContent.Action(title: "Undo") { self.restore() }
+            self.show(.init(icon: .done, text: "Prompt rewritten", actions: [undo]), at: self.place(for: capture), for: 5)
+        }
     }
 
     private func couldNotReplace(_ finished: Finished, at spot: Place) {

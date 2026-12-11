@@ -234,6 +234,7 @@ private struct KeyPage: View {
             await checker.check(key, provider: provider, engine: engine)
             guard checker.state == .works, !Task.isCancelled else { return }
             saved = (try? await engine.setKey(key.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider)) != nil
+            if saved { engine.keyChecks[provider] = KeyCheck(ok: true) }
         }
     }
 

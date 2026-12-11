@@ -9,6 +9,9 @@ import Observation
 final class Engine {
     private(set) var port: Int?
     private(set) var failure: String?
+    /// What's known about each saved key: checked when it's added, on request in Settings, and
+    /// marked not accepted when a rewrite is refused for it. Unknown until one of those happens.
+    var keyChecks: [String: KeyCheck] = [:]
     /// True while the keys are being read: macOS may be showing a Keychain prompt.
     private(set) var waitingForKeys = false
     private(set) var health: Health?
@@ -258,6 +261,7 @@ final class Engine {
     /// Stores a key in the Keychain and hands it to the running engine. `nil` removes it.
     func setKey(_ key: String?, provider: String) async throws {
         try Keychain.set(key, provider: provider)
+        keyChecks[provider] = nil
         let _: Ok = try await post("/v1/keys", [provider: key])
         await refresh()
     }
