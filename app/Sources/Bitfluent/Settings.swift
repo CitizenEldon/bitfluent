@@ -131,10 +131,11 @@ struct RewriterPane: View {
                         .accessibilityLabel("Refresh Model List")
                     }
                 }
-                let efforts = catalog.info(fallback.model)?.efforts ?? []
+                let info = catalog.info(fallback.model)
+                let efforts = info?.efforts ?? []
                 if !efforts.isEmpty {
                     Picker("Effort", selection: Binding(
-                        get: { fallback.effort ?? "" },
+                        get: { Effort.shown(fallback.effort, of: info) },
                         set: { saveDefault(RewriterChoice(model: fallback.model, effort: $0)) })
                     ) {
                         ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
@@ -159,11 +160,12 @@ struct RewriterPane: View {
                         Spacer()
                         Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
                         popUp(rule.model) { setRule(rule, model: $0) }.frame(width: 190, alignment: .leading)
-                        let efforts = catalog.info(rule.model)?.efforts ?? []
+                        let info = catalog.info(rule.model)
+                        let efforts = info?.efforts ?? []
                         Group {
                             if !efforts.isEmpty {
                                 Picker("Effort", selection: Binding(
-                                    get: { rule.effort ?? "" },
+                                    get: { Effort.shown(rule.effort, of: info) },
                                     set: { effort in update(rule) { $0.effort = effort } })
                                 ) {
                                     ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }

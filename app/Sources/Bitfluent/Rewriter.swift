@@ -621,6 +621,13 @@ enum Permissions {
 }
 
 enum Effort {
+    /// The level a rewrite uses: the saved one if the model has it, else the model's default.
+    static func shown(_ saved: String?, of info: ModelInfo?) -> String {
+        let levels = info?.efforts ?? []
+        if let saved, levels.contains(saved) { return saved }
+        return info?.defaultEffort.flatMap { levels.contains($0) ? $0 : nil } ?? levels.first ?? ""
+    }
+
     static func name(_ id: String) -> String {
         switch id {
         case "xhigh": "Extra High"
