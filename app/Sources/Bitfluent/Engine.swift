@@ -241,7 +241,7 @@ final class Engine {
     }
 
     func rewrite(_ request: RewriteRequest) async throws -> RewriteReply {
-        try await post("/v1/rewrite", request, timeout: 90)
+        try await post("/v1/rewrite", request, timeout: 250)  // longer than the engine's two attempts of 120 s
     }
 
     func history(limit: Int = 200, before: String? = nil) async throws -> [HistoryEntry] {

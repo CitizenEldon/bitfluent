@@ -477,6 +477,7 @@ final class Rewriter {
     private func checkOnReturn(_ finished: Finished, written: String, element: AX) {
         guard let capture = finished.capture else { return }
         Log.app.info("replace: unconfirmed while \(capture.appName, privacy: .public) is in the background; checking when it's in front")
+        capsule.hide()  // the rewrite is over: no "Rewriting prompt" while waiting
         returnCheck?.cancel()
         returnCheck = Task { [weak self] in
             let pid = capture.app.processIdentifier
