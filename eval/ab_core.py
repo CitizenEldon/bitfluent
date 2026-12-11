@@ -6,7 +6,7 @@ report to eval/runs/ab-<time>.md (Git-ignored; it holds the drafts).
     uv run python eval/ab_core.py --data eval/data/ab_cases.jsonl \
         --old-ref origin/main --candidates gemini-4-hydrogen:low,claude-sonnet-5-5:medium
 
-Each line of --data: {"id", "text", "lab"} and optionally "bundle_id", "url", "note".
+Each line of --data: {"id", "text", "lab"} and optionally "bundle_id", "app_mode", "url", "note".
 """
 
 import argparse
@@ -26,7 +26,7 @@ def rewrite(item: dict, model: str, effort: str, core: str) -> dict:
     body = {
         "text": item["text"],
         "lab": item["lab"],
-        "surface": {"bundle_id": item.get("bundle_id", ""), "url": item.get("url", ""), "terminal_process": ""},
+        "surface": {k: item.get(k, "") for k in ("bundle_id", "app_mode", "url", "terminal_process")},
         "rewriter": {"model": model, "effort": effort},
         "core_template": core,
         "log_history": False,
