@@ -134,6 +134,10 @@ class Handler(BaseHTTPRequestHandler):
             "guides_auto_update": bool(cfg.get("guidance", {}).get("auto_update", True)),
         }
 
+    def _model_info(self, model_id: str) -> dict:
+        pack = self.engine.pack
+        return providers.model_info(pack.model(model_id), model_id, pack.efforts(model_id))
+
     def _models(self, provider: str) -> dict:
         if provider not in providers.PROVIDERS:
             return {"ok": False, "error": f"unknown provider {provider!r}"}
@@ -146,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         out = {
             "ok": True,
-            "suggested": [providers.model_info(self.engine.pack.model(m), m) for m in starred],
+            "suggested": [self._model_info(m) for m in starred],
             "all": [],
         }
         key = self.engine.keys.get(provider)
@@ -155,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
                 named = dict(providers.list_named(provider, key, custom.get("base_url", "")))
                 groups = providers.split_current(provider, sorted(named))
                 for field, ids in zip(("all", "older", "dated"), groups, strict=True):
-                    out[field] = [{"id": i, "name": named[i]} for i in ids]
+                    out[field] = [{**self._model_info(i), "name": named[i]} for i in ids]
             except Exception as exc:  # noqa: BLE001
                 out["error"] = (getattr(exc, "message", None) or str(exc))[:300]
         return out

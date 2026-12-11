@@ -43,12 +43,14 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
 
 
 def openai_name(model_id: str) -> str:
-    """OpenAI's own style: "GPT-6.2 Sol", "GPT-5.4 mini", "o3-pro", with any date in brackets."""
+    """ "GPT-6.2 Sol", "GPT-5.4 mini", "O3 Pro", with any date in brackets."""
     if model_id in MODEL_NAMES:
         return MODEL_NAMES[model_id]
     date = ""
     if m := re.search(r"-(\d{4}-\d{2}-\d{2})$", model_id):
         model_id, date = model_id[: m.start()], f" ({m.group(1)})"
+    if re.match(r"o\d", model_id):  # the o-series: "O3", "O3 Pro"
+        return " ".join(w.capitalize() for w in model_id.split("-")) + date
     if not model_id.startswith("gpt-"):
         return model_id + date
     head, *rest = model_id[4:].split("-")
@@ -57,13 +59,14 @@ def openai_name(model_id: str) -> str:
 
 
 def split_current(provider: str, ids: list[str]) -> tuple[list[str], list[str], list[str]]:
-    """(current, older, dated). Dated snapshots stay selectable in their own group. For OpenAI,
-    specialised variants (healthcare, realtime, ChatGPT-only) are dropped and models more than one
-    generation behind the newest go to "older"."""
+    """(current, older, dated). Only OpenAI's list is split: its dated snapshots go to their own
+    group, specialised variants (healthcare, realtime, ChatGPT-only) are dropped, and models more
+    than one generation behind the newest go to "older". Google's and Anthropic's lists hold only
+    models they serve, each under one id, so they stay whole."""
+    if provider != "openai":
+        return ids, [], []
     dated = [i for i in ids if DATED.search(i)]
     ids = [i for i in ids if i not in dated]
-    if provider != "openai":
-        return ids, [], dated
     ids = [i for i in ids if not VARIANT_OPENAI.search(i)]
     versions = {i: float(m.group(1)) for i in ids if (m := OPENAI_VERSION.match(i))}
     newest = max(versions.values(), default=0)
@@ -83,13 +86,11 @@ def check_key(provider: str, key: str, base_url: str = "") -> dict:
     return {"ok": True}
 
 
-def model_info(entry: dict | None, model_id: str) -> dict:
-    """A rewriter model for the app's menu, from the guidance pack's catalogue entry when it has one."""
-    if entry:
-        return {
-            "id": model_id,
-            "name": entry["name"],
-            "efforts": entry.get("efforts", []),
-            "default_effort": entry.get("default_effort", ""),
-        }
-    return {"id": model_id, "name": MODEL_NAMES.get(model_id, model_id), "efforts": [], "default_effort": ""}
+def model_info(entry: dict | None, model_id: str, efforts: tuple[list[str], str] = ([], "")) -> dict:
+    """A rewriter model for the app's menu: its name, and the effort levels the guidance pack's
+    effort table gives for its API (or, from an older pack, its catalogue entry)."""
+    levels, default = efforts
+    if entry and not levels:
+        levels, default = entry.get("efforts", []), entry.get("default_effort", "")
+    name = entry["name"] if entry else MODEL_NAMES.get(model_id, model_id)
+    return {"id": model_id, "name": name, "efforts": levels, "default_effort": default}

@@ -77,15 +77,22 @@ struct GeneralPane: View {
 @Observable
 final class ModelCatalog {
     private(set) var models: [String: ModelsReply] = [:]
+    private(set) var loading = false
 
+    /// Asks each provider for its current models; Refresh calls it again.
     func load(_ engine: Engine) async {
+        loading = true
+        defer { loading = false }
         for provider in Providers.all(engine.settings) {
             if let reply = try? await engine.models(provider: provider) { models[provider] = reply }
         }
     }
 
     func info(_ id: String) -> ModelInfo? {
-        for reply in models.values { if let hit = reply.suggested.first(where: { $0.id == id }) { return hit } }
+        for reply in models.values {
+            let lists = [reply.suggested, reply.all, reply.older ?? [], reply.dated ?? []]
+            if let hit = lists.lazy.compactMap({ $0.first { $0.id == id } }).first { return hit }
+        }
         return nil
     }
 
@@ -111,7 +118,19 @@ struct RewriterPane: View {
     var body: some View {
         Form {
             Section("Default rewriter") {
-                LabeledContent("Model") { popUp(fallback.model) { setDefault(model: $0) } }
+                LabeledContent("Model") {
+                    HStack(spacing: 6) {
+                        popUp(fallback.model) { setDefault(model: $0) }
+                        Button { Task { await catalog.load(engine) } } label: {
+                            Image(systemName: "arrow.clockwise").frame(width: 16, height: 16)
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(catalog.loading)
+                        .opacity(catalog.loading ? 0.4 : 1)
+                        .help("Refresh the model list from each provider")
+                        .accessibilityLabel("Refresh Model List")
+                    }
+                }
                 let efforts = catalog.info(fallback.model)?.efforts ?? []
                 if !efforts.isEmpty {
                     Picker("Effort", selection: Binding(

@@ -18,6 +18,7 @@ from .targets import MODEL_NAMES, Target
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
 IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image-prompt file is the general file
+EFFORT_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 VIEW = "rewrite"  # the pack's reading files for rewriting a typed request
 _PASSAGE = re.compile(r"<passage ([^>]*)>\n.*?\n</passage>\n*", re.DOTALL)
 _MODELS = re.compile(r'\bmodels="([^"]*)"')
@@ -78,6 +79,25 @@ class Pack:
     def model(self, model_key: str) -> dict | None:
         """The catalogue entry for a model id or one of its aliases."""
         return next((m for m in self.models() if model_key == m["id"] or model_key in m.get("aliases", [])), None)
+
+    def efforts(self, model_key: str) -> tuple[list[str], str]:
+        """(levels, default) for a model called through its API, from the pack's effort table:
+        a statement with no condition first, then one that names an API. ([], "") when the table
+        has none (a level the model rejects would fail every rewrite)."""
+        key = self.model_id(model_key)
+        rows = [r for r in self.views.get("effort", []) if r.get("model") == key and not r.get("environment")]
+        plain = [r for r in rows if not r.get("condition")]
+        api = [r for r in rows if r.get("condition") and "api" in r["condition"].lower()]
+        ranked = plain + api
+        levels = next((r["levels"] for r in ranked if r.get("levels")), [])
+        levels = sorted({v.lower().strip(" .`") for v in levels}, key=lambda v: (EFFORT_ORDER + [v]).index(v))
+        default = next(
+            (r.get("default") or r.get("recommended") for r in ranked if r.get("default") or r.get("recommended")), ""
+        )
+        default = default.lower().strip(" .`")
+        if levels and default not in levels:
+            default = "medium" if "medium" in levels else levels[0]
+        return levels, default if levels else ""
 
     def model_id(self, model_key: str) -> str:
         """The pack's id for a model key ("claude-mythos-5-2" is filed under "claude-fable-5-2")."""
