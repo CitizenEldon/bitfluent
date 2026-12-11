@@ -88,13 +88,26 @@ enum Replace {
     /// the range and pastes instead. The user's pasteboard is saved and restored.
     static func write(_ text: String, over range: NSRange, of whole: String, in element: AX, app: NSRunningApplication) async -> Outcome {
         let written = (whole as NSString).replacingCharacters(in: range, with: text)
+        func arrived() -> Bool {
+            guard let now = element.value?.settled else { return false }
+            return now == written.settled || (!text.isEmpty && now != whole.settled && now.contains(text.settled))
+        }
         element.set(kAXValueAttribute, written as CFString)
         try? await Task.sleep(for: .milliseconds(120))
-        if element.value?.settled == written.settled { return .replaced }
+        if arrived() { return .replaced }
 
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
             element.matches(Access.focusedElement(of: app)), element.value?.settled == whole.settled
-        else { return .failed }
+        else {
+            // An app in the background (the user switched away) can apply the value a moment late:
+            // Chromium-based apps such as Claude and ChatGPT throttle hidden windows. Wait for it
+            // before calling it a failure.
+            for _ in 0..<15 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if arrived() { return .replaced }
+            }
+            return .failed
+        }
         await Keys.waitForModifiersReleased()
         if !element.select(range) || element.selectedRange != range {
             guard range.length == (whole as NSString).length else { return .failed }

@@ -124,64 +124,105 @@ struct RewriterPane: View {
                 }
                 Text(usage).foregroundStyle(.secondary)
             }
-            Section("Rules") {
-                ForEach(rules) { rule in
-                    HStack {
-                        Text(targetName(rule.target)).lineLimit(1).frame(width: 150, alignment: .leading)
-                        Picker("Where", selection: appBinding(rule)) {
-                            Text("in any app").tag("")
-                            Divider()
-                            ForEach(places) { place in
-                                Text("in \(place.name)").tag(place.id)
-                                    .selectionDisabled(place.id != rule.app && taken(rule.target, place.id))
-                            }
-                        }
-                        .labelsHidden().fixedSize()
-                        Spacer()
-                        Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                        popUp(rule.model) { setRule(rule, model: $0) }.frame(width: 190, alignment: .leading)
-                        let efforts = catalog.info(rule.model)?.efforts ?? []
-                        Group {
-                            if !efforts.isEmpty {
-                                Picker("Effort", selection: Binding(
-                                    get: { rule.effort ?? "" },
-                                    set: { effort in update(rule) { $0.effort = effort } })
-                                ) {
-                                    ForEach(efforts, id: \.self) { Text(Effort.name($0)).tag($0) }
-                                }
-                                .labelsHidden().fixedSize()
-                            } else {
-                                Color.clear.frame(height: 1)
-                            }
-                        }
-                        .frame(width: 110, alignment: .leading)
-                        Button { remove(rule) } label: { Image(systemName: "minus.circle.fill") }
-                            .buttonStyle(.borderless).foregroundStyle(.secondary)
-                            .help("Remove this rule").accessibilityLabel("Remove the rule for \(targetName(rule.target))")
-                    }
+            Section {
+                if rules.isEmpty {
+                    Text("No rules yet. Every prompt uses the default rewriter.").foregroundStyle(.secondary)
                 }
-                HStack(spacing: 2) {
-                    Menu {
-                        ForEach(labs, id: \.self) { lab in
-                            Menu(Providers.name(lab)) {
-                                Button("Any \(Providers.name(lab)) Model") { add("lab:" + lab) }
-                                Divider()
-                                ForEach(targets.filter { $0.lab == lab }) { target in
-                                    Button(target.name) { add(target.id) }
+                ForEach(rules) { rule in ruleRow(rule) }
+                HStack {
+                    Menu("Add Rule…") {
+                        Section("Prompts going to") {
+                            ForEach(labs, id: \.self) { lab in
+                                Menu("\(Providers.name(lab)) Models") {
+                                    Button("Any \(Providers.name(lab)) Model") { add("lab:" + lab) }.disabled(isFull("lab:" + lab))
+                                    Divider()
+                                    ForEach(targets.filter { $0.lab == lab }) { target in
+                                        Button(target.name) { add(target.id) }.disabled(isFull(target.id))
+                                    }
                                 }
                             }
                         }
-                    } label: {
-                        Image(systemName: "plus").frame(width: 20, height: 18)
                     }
-                    .menuIndicator(.hidden).fixedSize().accessibilityLabel("Add a rule")
+                    .fixedSize()
                     Spacer()
                 }
-                .buttonStyle(.borderless)
+            } header: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Rules")
+                    Text("Use a different rewriter for prompts going to a particular model, or to that model in one app. The most specific rule wins.")
+                        .font(.callout).fontWeight(.regular).foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)
         .task(id: engine.providersWithKeys) { await catalog.load(engine) }
+    }
+
+    /// One rule, read as a sentence: prompts going to [model] [in app] are rewritten with [model] [effort].
+    private func ruleRow(_ rule: RewriterRule) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+            GridRow {
+                Text("Prompts going to").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                HStack(spacing: 6) {
+                    targetMenu(rule)
+                    Picker("Where", selection: appBinding(rule)) {
+                        Text("in any app").tag("")
+                        Divider()
+                        ForEach(places) { place in
+                            Text("in \(place.name)").tag(place.id)
+                                .selectionDisabled(place.id != rule.app && taken(rule.target, place.id))
+                        }
+                    }
+                    .labelsHidden().fixedSize()
+                    Spacer(minLength: 0)
+                    Button { remove(rule) } label: { Image(systemName: "minus.circle.fill") }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                        .help("Remove this rule").accessibilityLabel("Remove the rule for \(targetName(rule.target))")
+                }
+            }
+            GridRow {
+                Text("are rewritten by").foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    popUp(rule.model) { setRule(rule, model: $0) }
+                    let efforts = catalog.info(rule.model)?.efforts ?? []
+                    if !efforts.isEmpty {
+                        Picker("Effort", selection: Binding(
+                            get: { rule.effort ?? "" },
+                            set: { effort in update(rule) { $0.effort = effort } })
+                        ) {
+                            ForEach(efforts, id: \.self) { Text("\(Effort.name($0)) effort").tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// The model (or lab) a rule is for, changeable in place.
+    private func targetMenu(_ rule: RewriterRule) -> some View {
+        Menu(targetName(rule.target)) {
+            ForEach(labs, id: \.self) { lab in
+                Menu("\(Providers.name(lab)) Models") {
+                    targetButton("Any \(Providers.name(lab)) Model", "lab:" + lab, rule)
+                    Divider()
+                    ForEach(targets.filter { $0.lab == lab }) { target in targetButton(target.name, target.id, rule) }
+                }
+            }
+        }
+        .fixedSize()
+        .accessibilityLabel("Prompts going to \(targetName(rule.target))")
+    }
+
+    private func targetButton(_ title: String, _ target: String, _ rule: RewriterRule) -> some View {
+        Toggle(title, isOn: Binding(get: { rule.target == target }, set: { on in if on { update(rule) { $0.target = target } } }))
+            .disabled(target != rule.target && taken(target, rule.app))
+    }
+
+    /// Every place already has a rule for this target.
+    private func isFull(_ target: String) -> Bool {
+        ([""] + places.map(\.id)).allSatisfy { taken(target, $0) }
     }
 
     private var usage: String {
@@ -492,10 +533,11 @@ struct ShortcutsPane: View {
 struct KeysPane: View {
     let engine: Engine
     @Bindable var model: WindowModel
-    @State private var checks: [String: KeyCheck] = [:]  // from the engine, which already holds the keys
+    @State private var checking: Set<String> = []
     @State private var addingProvider = false
 
     private var providers: [String] { Providers.all(engine.settings) }
+    private var keyed: [String] { providers.filter(engine.providersWithKeys.contains) }
     private func name(_ provider: String) -> String { Providers.name(provider, custom: engine.settings.customProvider?.name) }
 
     var body: some View {
@@ -506,7 +548,9 @@ struct KeysPane: View {
                     HStack {
                         Text(name(provider))
                         Spacer()
-                        if hasKey, let check = checks[provider] {
+                        if checking.contains(provider) {
+                            ProgressView().controlSize(.small).accessibilityLabel("Checking")
+                        } else if hasKey, let check = engine.keyChecks[provider] {
                             Label(check.ok ? "Works" : "Not accepted", systemImage: check.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 .font(.system(size: 12)).foregroundStyle(check.ok ? Color.good : Color.bad).help(check.error ?? "")
                         }
@@ -521,17 +565,12 @@ struct KeysPane: View {
                 HStack {
                     Text("Keys are kept in your Keychain and used only for rewriting.").foregroundStyle(.secondary)
                     Spacer()
+                    if !keyed.isEmpty { Button("Check Keys") { checkAll() }.disabled(!checking.isEmpty) }
                     if engine.settings.customProvider == nil { Button("Add Another Provider…") { addingProvider = true } }
                 }
             }
         }
         .formStyle(.grouped)
-        .task(id: engine.providersWithKeys) {
-            for provider in providers where engine.providersWithKeys.contains(provider) {
-                guard let reply = try? await engine.models(provider: provider) else { continue }
-                checks[provider] = KeyCheck(ok: reply.error == nil, error: reply.error)
-            }
-        }
         .sheet(item: Binding(get: { model.addKeyFor.map(SheetProvider.init) }, set: { model.addKeyFor = $0?.id })) { sheet in
             KeySheet(engine: engine, provider: sheet.id, name: name(sheet.id), replacing: engine.providersWithKeys.contains(sheet.id)) {
                 model.addKeyFor = nil
@@ -540,10 +579,22 @@ struct KeysPane: View {
         .sheet(isPresented: $addingProvider) { ProviderSheet(engine: engine) { addingProvider = false } }
     }
 
+    /// Asks each provider, all at once, whether it accepts the saved key (one model-list call each).
+    private func checkAll() {
+        for provider in keyed {
+            checking.insert(provider)
+            Task {
+                let reply = try? await engine.models(provider: provider)
+                engine.keyChecks[provider] = reply.map { KeyCheck(ok: $0.error == nil, error: $0.error) }
+                    ?? KeyCheck(ok: false, error: "Couldn't reach Bitfluent's engine.")
+                checking.remove(provider)
+            }
+        }
+    }
+
     private struct SheetProvider: Identifiable { var id: String }
 
     private func remove(_ provider: String) {
-        checks[provider] = nil
         Task { try? await engine.setKey(nil, provider: provider) }
     }
 
@@ -645,6 +696,7 @@ private struct KeySheet: View {
         Task {
             do {
                 try await engine.setKey(key.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider)
+                engine.keyChecks[provider] = KeyCheck(ok: true)  // checked as it was typed
                 close()
             } catch {
                 saveError = error.localizedDescription
@@ -710,6 +762,7 @@ private struct ProviderSheet: View {
                 settings.customProvider = CustomProvider(name: name.trimmingCharacters(in: .whitespaces), baseUrl: address, model: "")
                 try await engine.save(settings)
                 try await engine.setKey(key.trimmingCharacters(in: .whitespacesAndNewlines), provider: "custom")
+                engine.keyChecks["custom"] = KeyCheck(ok: true)  // checked as it was typed
                 close()
             } catch {
                 saveError = error.localizedDescription

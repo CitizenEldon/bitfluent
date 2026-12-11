@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         rewriter.openPane = { [weak self] in self?.show($0) }
         rewriter.keyRejected = { [weak self] provider in
             self?.rejectedProvider = provider
+            self?.engine.keyChecks[provider] = KeyCheck(ok: false, error: "A rewrite was refused because of this key.")
             self?.updateAlertDot()
         }
         registerShortcuts()
