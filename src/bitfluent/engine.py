@@ -253,13 +253,15 @@ class Engine:
         target = self.target_for(surface, model_label, lab)
         if model_key:
             target = self.chosen_target(target, model_key)
-        rw = rewriter or self.rewriter_for(target)
+        rw = dict(rewriter or self.rewriter_for(target))
+        # No saved level: the model's default from the pack's effort table, as Settings shows it.
+        rw["effort"] = rw.get("effort") or self.pack.efforts(rw["model"])[1] or "medium"
         result: dict[str, Any] = {
             "ok": False,
             "id": uuid.uuid4().hex[:12],
             "original": text,
             "target": target.to_dict(),
-            "rewriter": {"model": rw["model"], "effort": rw.get("effort", "medium")}
+            "rewriter": {"model": rw["model"], "effort": rw["effort"]}
             | ({"rule": rw["rule"]} if rw.get("rule") else {}),
         }
         try:
@@ -272,7 +274,7 @@ class Engine:
                 model=rw["model"],
                 system=built.system,
                 user=built.user,
-                effort=rw.get("effort") or "medium",
+                effort=rw["effort"],
                 cache_key=built.cache_key,
                 cache_ttl=cache_ttl,
             )
