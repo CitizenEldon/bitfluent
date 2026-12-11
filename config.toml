@@ -7,6 +7,8 @@ port = 47613
 # Per attempt. A slow rewriter (Neon at low) takes up to 26 s for the largest guidance, so a call is
 # given up at 45 s and tried once more (timeouts, dropped connections, rate limits and 5xx errors only).
 timeout_s = 45
+# The same for effort levels above low: Neon at high took 64 s for a 250-word dictation.
+timeout_thinking_s = 120
 retries = 1
 
 # API keys: 1Password secret references, read once by the service with the 1Password CLI into its

@@ -157,6 +157,7 @@ class Engine:
             raise BackendError(f"no API key loaded for {provider}")
         extra = {"cache_ttl": cache_ttl} if cache_ttl and provider == "anthropic" else {}
         retries = int(self.cfg["service"].get("retries", 1))
+        limit = "timeout_s" if effort in ("none", "minimal", "low") else "timeout_thinking_s"
         for attempt in range(retries + 1):
             try:
                 return backend.complete(
@@ -167,7 +168,7 @@ class Engine:
                     cache_key=cache_key,
                     json_schema=json_schema,
                     max_output_tokens=max_output_tokens,
-                    timeout=timeout or float(self.cfg["service"]["timeout_s"]),
+                    timeout=timeout or float(self.cfg["service"][limit]),
                     **extra,
                 )
             except BackendError as exc:
