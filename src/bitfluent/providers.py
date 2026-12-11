@@ -43,14 +43,12 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
 
 
 def openai_name(model_id: str) -> str:
-    """ "GPT-6.2 Sol", "GPT-5.4 mini", "O3 Pro", with any date in brackets."""
+    """ "GPT-6.2 Sol", "GPT-5.4 mini", "o3-pro", with any date in brackets."""
     if model_id in MODEL_NAMES:
         return MODEL_NAMES[model_id]
     date = ""
     if m := re.search(r"-(\d{4}-\d{2}-\d{2})$", model_id):
         model_id, date = model_id[: m.start()], f" ({m.group(1)})"
-    if re.match(r"o\d", model_id):  # the o-series: "O3", "O3 Pro"
-        return " ".join(w.capitalize() for w in model_id.split("-")) + date
     if not model_id.startswith("gpt-"):
         return model_id + date
     head, *rest = model_id[4:].split("-")

@@ -262,6 +262,7 @@ nonisolated enum ModelNames {
     static func pretty(_ id: String) -> String {
         var parts = id.split(separator: "/").last.map(String.init)?.split(separator: "-").map(String.init) ?? []
         guard !parts.isEmpty else { return id }
+        if parts[0].wholeMatch(of: /o\d+/) != nil { return parts.joined(separator: "-") }  // OpenAI's "o3-pro"
         if parts[0].lowercased() == "gpt", parts.count > 1 {
             parts.replaceSubrange(0...1, with: ["GPT-" + parts[1]])
         }
