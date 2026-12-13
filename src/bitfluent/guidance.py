@@ -87,7 +87,7 @@ class Pack:
         key = self.model_id(model_key)
         rows = [r for r in self.views.get("effort", []) if r.get("model") == key and not r.get("environment")]
         plain = [r for r in rows if not r.get("condition")]
-        api = [r for r in rows if r.get("condition") and "api" in r["condition"].lower()]
+        api = [r for r in rows if re.search(r"\b(api|responses)\b", r.get("condition", ""), re.IGNORECASE)]
         ranked = plain + api
         levels = next((r["levels"] for r in ranked if r.get("levels")), [])
         levels = sorted({v.lower().strip(" .`") for v in levels}, key=lambda v: (EFFORT_ORDER + [v]).index(v))

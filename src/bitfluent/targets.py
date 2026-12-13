@@ -37,6 +37,7 @@ MODEL_NAMES = {
     "claude-haiku-5-5": "Claude Haiku 5.5",
     "claude-fable-5-2": "Claude Fable 5.2",
     "claude-mythos-5-2": "Claude Mythos 5.2",
+    "gpt-6.3-astra": "GPT-6.3 Astra",
     "gpt-6.2-astra": "GPT-6.2 Astra",
     "gpt-6.2-sol": "GPT-6.2 Sol",
     "gpt-6-astra": "GPT-6 Astra",
@@ -72,7 +73,7 @@ MODEL_NAMES = {
 # A model the user has configured for a terminal agent wins over these (configured_model()).
 DEFAULT_BY_TAG = {
     "chatgpt": "@chatgpt-latest",  # ChatGPT Chat "Latest" (help.openai.com 20001354)
-    "chatgpt-work": "gpt-6.2-sol",  # Work defaults to Sol (learn.chatgpt.com GPT-6.2 page)
+    "chatgpt-work": "gpt-6.2-sol",
     "codex": "gpt-6.2-sol",
     "gemini-app": "@gemini-app-auto",  # Gemini app "Auto" (support.google.com/gemini 18648722)
     "antigravity": "gemini-4-neon",
@@ -175,10 +176,9 @@ ANTHROPIC_LABELS = [
     (r"\bfable\b", "claude-fable-5-2"),
 ]
 OPENAI_LABELS = [
-    # ChatGPT's newer picker: "GPT-6.2" / "Latest" at Instant..Extra High is GPT-6.2 Sol; Codex and
-    # Work offer GPT-6.2 Astra and Sol. The older picker's "GPT-6" levels are GPT-6 Sol, and
-    # "6 Pro" is GPT-6 Pro, powered by GPT-6 Astra (help.openai.com, checked 2026-11-30).
-    (r"gpt-?6\.2\s*astra", "gpt-6.2-astra"),
+    # Work and Codex can show both Astra versions. Chat's unqualified GPT-6.2 is Sol.
+    (r"gpt-?6\.3\b|\b6\.3[ -]*astra\b|\bastra 6\.3\b", "gpt-6.3-astra"),
+    (r"(?:gpt-?|\b)6\.2[ -]*astra\b|\bastra 6\.2\b", "gpt-6.2-astra"),
     (r"gpt-?6\.2", "gpt-6.2-sol"),
     (r"gpt-?6\.1\s*sol", "gpt-6.1-sol"),
     (r"gpt-?6\.1\s*terra", "gpt-6.1-terra"),
@@ -187,7 +187,7 @@ OPENAI_LABELS = [
     (r"gpt-?6\s*(astra|pro)|\b6 pro\b", "gpt-6-astra"),
     (r"gpt-?6\s*sol", "gpt-6-sol"),
     (r"\bluna\b", "gpt-6-luna"),
-    (r"\bastra\b", "gpt-6.2-astra"),
+    (r"\bastra\b", "gpt-6.3-astra"),
     (r"\bterra\b", "gpt-6.1-terra"),
     (r"\bsol\b", "gpt-6.2-sol"),
     (r"\blatest\b", "@chatgpt-latest"),
