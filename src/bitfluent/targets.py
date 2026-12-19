@@ -50,6 +50,7 @@ MODEL_NAMES = {
     "gemini-4-carbon": "Gemini 4 Carbon",
     "gemini-4-neon": "Gemini 4 Neon",
     "gemini-4-argon": "Gemini 4 Argon",
+    "gemini-helium": "Gemini Helium",
     "gemini-4-hydrogen": "Gemini 4 Hydrogen",
     "gemini-3.8-flash": "Gemini 3.8 Flash",
     "grok-4.7": "Grok 4.7",
@@ -196,6 +197,7 @@ OPENAI_LABELS = [
     (r"\b(instant|extra high)\b", "@chatgpt-latest"),
 ]
 GOOGLE_LABELS = [
+    (r"helium", "gemini-helium"),
     (r"hydrogen", "gemini-4-hydrogen"),
     (r"argon", "gemini-4-argon"),
     (r"\bneon\b", "gemini-4-neon"),

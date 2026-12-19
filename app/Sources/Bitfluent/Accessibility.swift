@@ -102,7 +102,7 @@ nonisolated enum Access {
 
     // Words that appear in model pickers (SPEC §2), matched as whole words.
     static let pickerWords = try! NSRegularExpression(
-        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ -]?\d[\d.]*|Wonder|Spark|Qwen\d*[ \w]*|Kimi[ \w.]*|GLM-[\d.]+)\b"#)
+        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Helium|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ -]?\d[\d.]*|Wonder|Spark|Qwen\d*[ \w]*|Kimi[ \w.]*|GLM-[\d.]+)\b"#)
 
     /// A model picker's label, or nil. Usage meters also name the model ("Usage: Weekly · Fable: 51%,
     /// Resets Mon 12:00 PM" next to Claude Code's message box) but show a percentage; pickers never do.

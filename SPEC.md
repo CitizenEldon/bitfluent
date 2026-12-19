@@ -37,7 +37,7 @@ The engine detects the lab and the **surface** (where the prompt is typed) from 
 |---|---|---|---|
 | Anthropic | Claude app `com.anthropic.claudefordesktop` (Code tab = `claude-code`), claude.ai, terminal `claude` | Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable/Mythos 5.2 | Claude Opus 5.5 (Claude Code: its configured model) |
 | OpenAI | ChatGPT desktop `com.openai.codex` (Work and Codex share the Codex tag), ChatGPT Classic `com.openai.chat`, chatgpt.com, terminal `codex` | GPT-6.3 Astra, GPT-6.2 Astra/Sol, Latest / GPT-6.2 Instant…Extra High, GPT-6.1, GPT-6, 6 Pro, GPT-5.6. “Astra” alone means GPT-6.3 Astra. | Chat uses the pack’s ChatGPT “Latest” alias (currently GPT-6.2 Sol). For the Codex tag, Bitfluent uses the model in `~/.codex/config.toml` if it recognizes the ID. Otherwise it falls back to GPT-6.2 Sol. |
-| Google | Gemini app, gemini.google.com, Antigravity `com.google.antigravity`, terminals `agy`, `gemini` | Auto, Hydrogen, Argon, Neon, Carbon, 3.8 Flash | Gemini app/web: "Auto", read from Google's help page (Hydrogen). Antigravity, agy, Gemini CLI: Gemini 4 Neon |
+| Google | Gemini app, gemini.google.com, Antigravity `com.google.antigravity`, terminals `agy`, `gemini` | Auto, Helium, Hydrogen, Argon, Neon, Carbon, 3.8 Flash | Gemini app/web: "Auto", read from Google's help page (Hydrogen). Antigravity, agy, Gemini CLI: Gemini 4 Neon |
 | xAI, Meta, Qwen, Moonshot, Z.ai, DeepSeek, MiniMax | grok.com, meta.ai, chat.qwen.ai, kimi.com, chat.z.ai, chat.deepseek.com, agent.minimax.io; Grok Build app `com.todesktop.230313mzl4w4u92` (formerly Cursor), Grok Bot `com.anysphere.sand`; terminals `grok`, `muse`, `qwen`, `opencode` (its configured model decides the lab), `hermes` (the model id in its footer decides the lab). In Antigravity, Grok Build, Hermes and OpenCode a picker label or model id from any lab picks that lab | Grok 4.7, Muse Wonder/Spark, Qwen4, K3.1, GLM-5.3/5.4, … | The lab's general guidance only (consumer defaults aren't documented) |
 | Black Forest Labs (FLUX, image) | the FLUX Playground: dashboard.bfl.ai, playground.bfl.ai | FLUX.2 [pro], FLUX 3 … | FLUX; image targets use BFL's text-to-image guides and `prompts/rewrite_image.md` |
 | Other | anything else | — | No guidance: the rewrite instructions alone |
@@ -85,6 +85,7 @@ The rewriter returns the rewrite inside `<rewrite>` tags, which the engine remov
 | GPT-6.1 Sol | `gpt-6.1-sol` | $2 / $0.10 / $10 |
 | [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | `gpt-6.3-astra` | $8 / $0.40 / $40 at standard rates for requests with up to 272,000 input tokens |
 | GPT-6 Astra (judge) | `gpt-6-astra` | $10 / $1 / $50 |
+| Gemini Helium | `gemini-helium` | $1.50 / $0.075 / $7.50 |
 | Gemini 4 Hydrogen | `gemini-4-hydrogen` | $1.50 / $0.075 / $7.50 |
 | Gemini 4 Argon | `gemini-4-argon` | $4 / $0.20 / $20 |
 | Gemini 4 Neon | `gemini-4-neon` | $3 / $0.15 / $15 |
