@@ -75,7 +75,6 @@ MODEL_NAMES = {
 # A model the user has configured for a terminal agent wins over these (configured_model()).
 DEFAULT_BY_TAG = {
     "chatgpt": "@chatgpt-latest",  # ChatGPT Chat "Latest" (help.openai.com 20001354)
-    "chatgpt-work": "gpt-6.2-sol",
     "codex": "gpt-6.2-sol",
     "gemini-app": "@gemini-app-auto",  # Gemini app "Auto" (support.google.com/gemini 18648722)
     "antigravity": "gemini-4-neon",
