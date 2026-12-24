@@ -153,7 +153,7 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 | `GET /v1/history` | `limit`, `before` (id) | entries, newest first: `id`, `time`, `ok`, `app`, `target`, `rewriter`, `original`, `rewrite`, `error`, `latency_ms`, `cost_usd`, `words` |
 | `POST /v1/history/cancel` | `request_id` | flags that rewrite's entry, so History and Stats leave it out |
 | `POST /v1/history/clear` | | |
-| `GET /v1/stats` | | `today`, `last_30_days` and `all_time` (`count`, `failed`, `cost_usd`, `avg_cost_usd`, `avg_latency_ms`, `typical_latency_ms`, `words_in`, `words_out`), `by_target`, `by_rewriter` and `daily` (the last 30 days) |
+| `GET /v1/stats` | | `today` and `last_30_days` (`count`, `cost_usd`, `avg_cost_usd`, `avg_latency_ms`), and `by_rewriter`: the same for each rewriter `name` over the last 30 days |
 | `GET /v1/settings` / `POST /v1/settings` | `rewriter` (the default: `model`, `effort`), `rules` (the whole list: `target` = model id or `lab:<lab>`, `app` = "" or a place id, `model`, `effort`), `custom_provider` (`name`, `base_url`, `model`) or null, `history_keep_days` (0 = no age limit; rotation still applies, §1), `guides_auto_update` | current settings, plus `providers` (those with a key), and `targets` (text models: `id`, `name`, `lab`) and `places` (`id`, `name`) for the rule editor; POST writes the user `config.toml` and reloads |
 | `POST /v1/keys` | `{provider: key or null}` | providers with keys |
 | `POST /v1/keys/check` | `provider`, `key`, `base_url` (custom) | `ok`, `error`: a models-list call with that key |

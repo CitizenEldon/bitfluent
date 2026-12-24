@@ -177,18 +177,14 @@ def _summary(rows: list[dict]) -> dict:
     lat = [r["latency_ms"] for r in ok if r.get("latency_ms")]
     return {
         "count": len(ok),
-        "failed": len(rows) - len(ok),
         "cost_usd": round(sum(r["cost_usd"] or 0 for r in rows), 4),
         "avg_cost_usd": round(sum(r["cost_usd"] or 0 for r in ok) / len(ok), 4) if ok else None,
         "avg_latency_ms": int(statistics.fmean(lat)) if lat else None,
-        "typical_latency_ms": int(statistics.median(lat)) if lat else None,
-        "words_in": sum(r["words"]["original"] for r in ok),
-        "words_out": sum(r["words"]["rewrite"] for r in ok),
     }
 
 
-def stats(now: datetime | None = None) -> dict:
-    now = now or datetime.now(UTC)
+def stats() -> dict:
+    now = datetime.now(UTC)
     rows = load_all()
 
     def when(r):
@@ -201,22 +197,13 @@ def stats(now: datetime | None = None) -> dict:
     today = [r for r in rows if when(r).astimezone().date() == local_today]
     month = [r for r in rows if when(r) >= now - timedelta(days=30)]
 
-    def grouped(key):
-        groups = defaultdict(list)
-        for r in month:
-            groups[key(r)].append(r)
-        return sorted(({"name": k, **_summary(v)} for k, v in groups.items()), key=lambda g: -g["count"])
-
-    daily = defaultdict(list)
+    by_rewriter = defaultdict(list)
     for r in month:
-        daily[when(r).astimezone().date().isoformat()].append(r)
+        by_rewriter[r["rewriter"].get("model")].append(r)
     return {
         "today": _summary(today),
         "last_30_days": _summary(month),
-        "all_time": _summary(rows),
-        "by_target": grouped(lambda r: r["target"].get("model") or "Unknown"),
-        "by_rewriter": grouped(lambda r: r["rewriter"].get("model") or "Unknown"),
-        "daily": [{"date": d, **_summary(v)} for d, v in sorted(daily.items())],
+        "by_rewriter": [{"name": model, **_summary(group)} for model, group in by_rewriter.items()],
     }
 
 
