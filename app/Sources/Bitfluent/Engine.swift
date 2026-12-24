@@ -28,21 +28,7 @@ final class Engine {
     private static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
-        d.dateDecodingStrategy = .custom { decoder in
-            let c = try decoder.singleValueContainer()
-            if let seconds = try? c.decode(Double.self) { return Date(timeIntervalSince1970: seconds) }
-            let s = try c.decode(String.self)
-            let full = ISO8601DateFormatter()
-            full.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let d = ISO8601DateFormatter().date(from: s) ?? full.date(from: s) { return d }
-            let day = DateFormatter()
-            day.locale = Locale(identifier: "en_US_POSIX")
-            for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd"] {
-                day.dateFormat = format
-                if let d = day.date(from: s) { return d }
-            }
-            throw DecodingError.dataCorruptedError(in: c, debugDescription: "unreadable date \(s)")
-        }
+        d.dateDecodingStrategy = .iso8601
         return d
     }()
 

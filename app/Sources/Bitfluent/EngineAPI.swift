@@ -19,17 +19,9 @@ struct Target: Codable, Equatable {
 struct RewriterChoice: Codable, Equatable {
     var model = ""
     var effort: String?
-    var name: String?
 
-    var displayName: String { name ?? ModelNames.pretty(model) }
+    var displayName: String { ModelNames.pretty(model) }
     var effortOrNil: String? { effort?.isEmpty == false ? effort : nil }
-
-    /// What `/v1/settings` takes. A null effort removes a level the model doesn't have.
-    func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(model, forKey: .model)
-        try c.encode(effortOrNil, forKey: .effort)
-    }
 }
 
 struct Candidate: Codable, Equatable, Identifiable {
@@ -52,7 +44,6 @@ nonisolated struct WordCounts: Codable, Hashable {
 
 struct RewriteReply: Codable {
     var ok: Bool
-    var id: LooseID?
     var rewrite: String?
     var error: String?
     var errorKind: String?  // "no_key", "bad_key" when the engine can tell
@@ -64,50 +55,15 @@ struct RewriteReply: Codable {
     var words: WordCounts?
 }
 
-/// An id the engine may send as a number or a string.
-nonisolated struct LooseID: Codable, Hashable {
-    var value: String
-    init(from decoder: any Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if let s = try? c.decode(String.self) { value = s } else { value = String(try c.decode(Int.self)) }
-    }
-    func encode(to encoder: any Encoder) throws {
-        var c = encoder.singleValueContainer()
-        try c.encode(value)
-    }
-}
-
-/// A model the engine may send as a display name or as an object with `name` or `model`.
-nonisolated struct LooseName: Codable, Hashable {
-    var value: String
-    init(from decoder: any Decoder) throws {
-        if let s = try? decoder.singleValueContainer().decode(String.self) {
-            value = s
-        } else {
-            let o = try decoder.singleValueContainer().decode([String: LooseScalar].self)
-            value = o["name"]?.string ?? ModelNames.pretty(o["model"]?.string ?? "")
-        }
-    }
-    func encode(to encoder: any Encoder) throws {
-        var c = encoder.singleValueContainer()
-        try c.encode(value)
-    }
-}
-
-nonisolated struct LooseScalar: Codable, Hashable {
-    var string: String?
-    init(from decoder: any Decoder) throws {
-        string = try? decoder.singleValueContainer().decode(String.self)
-    }
-}
-
 nonisolated struct HistoryEntry: Codable, Identifiable, Hashable {
-    var entryID: LooseID
+    struct Model: Codable, Hashable { var model: String? }
+
+    var id: String
     var time: Date
     var ok: Bool
     var app: String?
-    var targetName: LooseName?
-    var rewriterName: LooseName?
+    var targetModel: Model?
+    var rewriterModel: Model?
     var original: String
     var rewrite: String?
     var error: String?
@@ -115,12 +71,11 @@ nonisolated struct HistoryEntry: Codable, Identifiable, Hashable {
     var costUsd: Double?
     var words: WordCounts?
 
-    var id: String { entryID.value }
-    var target: String { targetName?.value ?? "" }
-    var rewriter: String { rewriterName?.value ?? "" }
+    var target: String { ModelNames.pretty(targetModel?.model ?? "") }
+    var rewriter: String { ModelNames.pretty(rewriterModel?.model ?? "") }
 
     enum CodingKeys: String, CodingKey {
-        case entryID = "id", time, ok, app, targetName = "target", rewriterName = "rewriter"
+        case id, time, ok, app, targetModel = "target", rewriterModel = "rewriter"
         case original, rewrite, error, latencyMs, costUsd, words
     }
 }
@@ -148,7 +103,6 @@ struct Pack: Codable, Equatable {
 }
 
 struct Health: Codable, Equatable {
-    var version: String?
     var providers: [String]?  // providers with a key
     var pack: Pack?
 }
@@ -204,17 +158,6 @@ struct ModelInfo: Codable, Equatable, Identifiable {
     var efforts: [String]?
     var defaultEffort: String?
 
-    init(from decoder: any Decoder) throws {
-        if let s = try? decoder.singleValueContainer().decode(String.self) {
-            id = s
-            return
-        }
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        name = try c.decodeIfPresent(String.self, forKey: .name)
-        efforts = try c.decodeIfPresent([String].self, forKey: .efforts)
-        defaultEffort = try c.decodeIfPresent(String.self, forKey: .defaultEffort)
-    }
     var displayName: String { name.flatMap { $0 == id ? nil : $0 } ?? ModelNames.pretty(id) }
 }
 
@@ -231,13 +174,12 @@ struct GuideLab: Codable, Equatable, Identifiable {
     var name: String?
     var done = 0
     var total = 0
-    var failed: Int?
     var lastChanged: String?  // ISO date and time, or empty
     var pages: [GuidePage]?
 
     struct GuidePage: Codable, Equatable, Hashable { var title: String; var url: String }
     var id: String { lab }
-    var changed: Date? { lastChanged.flatMap { Self.iso.date(from: $0) ?? Self.iso.date(from: $0 + "Z") } }
+    var changed: Date? { lastChanged.flatMap(Self.iso.date) }
     private static let iso = ISO8601DateFormatter()
     /// "Anthropic (Claude)" → "Anthropic".
     var shortName: String { name?.components(separatedBy: " (").first ?? Providers.name(lab) }
