@@ -5,11 +5,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Swift helper build output
-helpers/**/.build/
-bin/
-
-
 # Private data: dictations, eval inputs and outputs
 eval/data/
 eval/runs/
