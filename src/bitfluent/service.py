@@ -194,8 +194,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/target":
             # Fast: which target and rewriter a /v1/rewrite with the same body would use.
             target = self.engine.target_for(_surface(body), body.get("model_label", ""), body.get("lab", ""))
-            if body.get("model_key"):
-                target = self.engine.chosen_target(target, body["model_key"])
             rw = self.engine.rewriter_for(target)
             return self._send(
                 200,
@@ -203,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": True,
                     "target": target.to_dict(),
                     "rewriter": rw,
-                    "known": target.source in ("label", "configured", "chosen"),
+                    "known": target.source in ("label", "configured"),
                     "candidates": self.engine.candidates(target),
                     "typical_latency_ms": history.typical_latency_ms(rw["model"]),
                 },
