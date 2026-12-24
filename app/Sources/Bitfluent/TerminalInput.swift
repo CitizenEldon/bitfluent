@@ -39,7 +39,7 @@ enum TerminalInput {
         case "com.googlecode.iterm2":
             return await SurfaceDetector.applescript("tell application \"iTerm2\" to return contents of current session of current window")
         default:
-            let text = await OCR.windowText(pid: app.processIdentifier, maxChars: 20_000, excludeBottom: 0)
+            let text = await OCR.windowText(pid: app.processIdentifier, maxChars: 20_000)
             return text.isEmpty ? nil : text
         }
     }

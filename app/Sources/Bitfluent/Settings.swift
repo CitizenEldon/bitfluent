@@ -276,10 +276,7 @@ struct RewriterPane: View {
 
     /// The model's effort: the current one if the new model has it, else the model's default.
     private func choice(_ id: String, keeping current: String?) -> RewriterChoice {
-        let info = catalog.info(id)
-        let efforts = info?.efforts ?? []
-        let effort = efforts.isEmpty ? nil : current.flatMap { efforts.contains($0) ? $0 : nil } ?? info?.defaultEffort ?? efforts.first
-        return RewriterChoice(model: id, effort: effort)
+        RewriterChoice(model: id, effort: Effort.shown(current, of: catalog.info(id)))
     }
 
     /// Starred models are known to work; anything else gets one test call before it's saved.

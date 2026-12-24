@@ -5,12 +5,12 @@ import Vision
 /// Reads the text of an app's front window from a screenshot, on this Mac, for apps that expose
 /// no text through Accessibility. Needs Screen Recording permission.
 nonisolated enum OCR {
-    static func windowText(pid: pid_t, maxChars: Int = 6000, excludeBottom: Double = 0.18) async -> String {
+    static func windowText(pid: pid_t, maxChars: Int) async -> String {
         guard CGPreflightScreenCaptureAccess(),
             let window = await frontWindow(pid: pid),
             let image = await capture(window)
         else { return "" }
-        return tail(recognize(image, excludeBottom: excludeBottom), maxChars)
+        return tail(recognize(image), maxChars)
     }
 
     /// The text in a small part of the screen (display coordinates), on one line. Used for a model
@@ -36,7 +36,7 @@ nonisolated enum OCR {
         let crop = CGRect(x: (rect.minX - frame.minX) * scale, y: (rect.minY - frame.minY) * scale,
                           width: rect.width * scale, height: rect.height * scale).integral
         guard let part = image.cropping(to: crop) else { return "" }
-        return recognize(part, excludeBottom: 0).replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        return recognize(part).replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
     }
 
     /// The front window of `pid`: layer 0, on screen, at least half the area of that app's largest such window.
@@ -100,8 +100,8 @@ nonisolated enum OCR {
         }.sorted { ($0.0.minY, $0.0.minX) < ($1.0.minY, $1.0.minX) }
     }
 
-    private static func recognize(_ image: CGImage, excludeBottom: Double) -> String {
-        join(observations(image).filter { $0.0.maxY < 1 - excludeBottom })
+    private static func recognize(_ image: CGImage) -> String {
+        join(observations(image).filter { $0.0.maxY < 1 })
     }
 
     /// Text in reading order: lines top to bottom, observations that overlap vertically joined left to right.
