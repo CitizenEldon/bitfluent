@@ -9,8 +9,6 @@ from .base import BackendError, Completion, retryable_status
 
 
 class CustomBackend:
-    provider = "custom"
-
     def __init__(self, api_key: str, base_url: str):
         self.client = openai.OpenAI(api_key=api_key or "none", base_url=base_url, max_retries=0)
 
@@ -51,5 +49,4 @@ class CustomBackend:
             latency_ms=int((time.monotonic() - start) * 1000),
             usage=usage,
             stop_reason=resp.choices[0].finish_reason,
-            request_id=getattr(resp, "id", None),
         )

@@ -13,7 +13,6 @@ class Completion:
     # usage keys: input_tokens (uncached), cached_input_tokens, cache_write_tokens,
     # output_tokens (incl. reasoning), reasoning_tokens
     stop_reason: str | None = None
-    request_id: str | None = None
 
 
 class BackendError(Exception):
@@ -32,8 +31,6 @@ def retryable_status(code: int | None) -> bool:
 
 
 class Backend(Protocol):
-    provider: str
-
     def complete(
         self,
         *,

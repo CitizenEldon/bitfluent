@@ -11,8 +11,6 @@ from .base import BackendError, Completion, retryable_status
 
 
 class GeminiBackend:
-    provider = "google"
-
     def __init__(self, api_key: str):
         self.client = genai.Client(api_key=api_key)
 

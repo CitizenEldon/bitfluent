@@ -14,8 +14,6 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 class AnthropicBackend:
-    provider = "anthropic"
-
     def __init__(self, api_key: str, cache_ttl: str = "1h"):
         # Explicit key: never read from the environment.
         self.client = anthropic.Anthropic(api_key=api_key, max_retries=0)
@@ -78,5 +76,4 @@ class AnthropicBackend:
             latency_ms=latency,
             usage=usage,
             stop_reason=resp.stop_reason,
-            request_id=getattr(resp, "_request_id", None),
         )

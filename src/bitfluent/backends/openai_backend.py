@@ -12,8 +12,6 @@ CACHE_TTL = "30m"
 
 
 class OpenAIBackend:
-    provider = "openai"
-
     def __init__(self, api_key: str):
         self.client = openai.OpenAI(api_key=api_key, max_retries=0)
 
@@ -78,5 +76,4 @@ class OpenAIBackend:
             latency_ms=latency,
             usage=usage,
             stop_reason=resp.status,
-            request_id=getattr(resp, "_request_id", None),
         )
