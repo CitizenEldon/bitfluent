@@ -6,6 +6,7 @@ import anthropic
 import openai
 from google import genai
 
+from . import registry
 from .targets import MODEL_NAMES
 
 TEXT_OPENAI = re.compile(r"^(gpt-|o\d)")
@@ -44,8 +45,8 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
 
 def openai_name(model_id: str) -> str:
     """ "GPT-6.2 Sol", "GPT-5.4 mini", "o3-pro", with any date in brackets."""
-    if model_id in MODEL_NAMES:
-        return MODEL_NAMES[model_id]
+    if name := registry.names().get(model_id) or MODEL_NAMES.get(model_id):
+        return name
     date = ""
     if m := re.search(r"-(\d{4}-\d{2}-\d{2})$", model_id):
         model_id, date = model_id[: m.start()], f" ({m.group(1)})"
@@ -90,5 +91,5 @@ def model_info(entry: dict | None, model_id: str, efforts: tuple[list[str], str]
     levels, default = efforts
     if entry and not levels:
         levels, default = entry.get("efforts", []), entry.get("default_effort", "")
-    name = entry["name"] if entry else MODEL_NAMES.get(model_id, model_id)
+    name = entry["name"] if entry else registry.names().get(model_id) or MODEL_NAMES.get(model_id, model_id)
     return {"id": model_id, "name": name, "efforts": levels, "default_effort": default}

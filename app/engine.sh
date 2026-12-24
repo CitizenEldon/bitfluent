@@ -36,6 +36,9 @@ find $out/bin \( -type f -o -type l \) \( -name '*-config' -o ! -name 'python3*'
 
 mkdir -p $out/share/bitfluent $out/share/prompting-guides
 cp -R $repo/config.toml $repo/prompts $out/share/bitfluent/
+# The model list as it is now, for an install that can't download it (src/bitfluent/registry.py).
+curl -fsS -o $out/share/bitfluent/models-overview.json \
+  https://raw.githubusercontent.com/CitizenEldon/prompting-guides/model-list/models.json
 cp -R $pg_src/{manifest.toml,skill} $out/share/prompting-guides/
 
 # The decisions and classifications of the builder's own pack, if it has them: which discovered
@@ -52,6 +55,7 @@ fi
 find $site -name direct_url.json -delete
 sed -i '' "s|$pyroot|/install|g" $out/lib/python3.13/_sysconfigdata__darwin_darwin.py
 
-# Bytecode now, so the signed bundle is never written to at run time (the app also passes -B).
-$out/bin/python3 -m compileall -q -j 0 -s $out -p engine $out/lib/python3.13 >/dev/null || true
+# Bytecode now, so the signed bundle is never written to at run time (the app also passes -B). With -B here,
+# Python doesn't first write its own start-up modules, which would name the build folder.
+$out/bin/python3 -B -m compileall -q -j 0 -s $out -p engine $out/lib/python3.13 >/dev/null || true
 echo "engine: $out ($(du -sh $out | cut -f1))"

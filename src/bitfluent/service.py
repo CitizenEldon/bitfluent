@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, config, guides, history, paths, pricing, providers
+from . import __version__, config, guides, history, paths, pricing, providers, registry
 from .backends.base import BackendError
 from .engine import Engine
 from .targets import Surface
@@ -342,6 +342,7 @@ def serve(app: bool = False) -> None:
         raise SystemExit("refusing to listen on a non-loopback address")
     httpd = Server((host, port), Handler)
     log.info("listening on http://%s:%s", host, httpd.server_port)
+    registry.keep_current()
     if not app:
         threading.Thread(target=warm, daemon=True).start()
         httpd.serve_forever()

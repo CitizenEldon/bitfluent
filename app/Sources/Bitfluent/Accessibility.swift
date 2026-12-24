@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Synchronization
 
 /// An Accessibility element. Reads return nil when the attribute is missing or the app doesn't answer.
 nonisolated struct AX: @unchecked Sendable, Equatable {
@@ -100,9 +101,50 @@ nonisolated enum Access {
         return element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute)
     }
 
-    // Words that appear in model pickers (SPEC §2), matched as whole words.
-    static let pickerWords = try! NSRegularExpression(
-        pattern: #"\b(Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Helium|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ -]?\d[\d.]*|Wonder|Spark|Qwen\d*[ \w]*|Kimi[ \w.]*|GLM-[\d.]+)\b"#)
+    // Words that appear in model pickers (SPEC §2), matched as whole words. The names in the model
+    // registry's list are added to these.
+    private static let builtInWords =
+        #"Opus|Sonnet|Haiku|Fable|Mythos|GPT-6[.\d]*|Luna|Terra|Sol|Astra|Instant|Extra High|Latest|Helium|Hydrogen|Argon|Neon|Carbon|Flash|FLUX[.\d]*|Kontext|Klein|Grok[ -]?\d[\d.]*|Wonder|Spark|Qwen\d*[ \w]*|Kimi[ \w.]*|GLM-[\d.]+"#
+
+    /// The built-in words and the registry's names, read again when the engine has downloaded a new list.
+    static var pickerWords: NSRegularExpression {
+        let support = URL.applicationSupportDirectory.appending(path: "Bitfluent/models-overview.json")
+        let shipped = Bundle.main.resourceURL?.appending(path: "engine/share/bitfluent/models-overview.json")
+        return pickerCache.withLock { cache in
+            for file in [support, shipped].compactMap(\.self) {
+                guard let date = try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+                else { continue }
+                if let cache, cache.file == file, cache.date == date { return cache.words }
+                guard let names = registryNames(file), let words = wordPattern(names) else { continue }
+                cache = PickerCache(file: file, date: date, words: words)
+                return words
+            }
+            return wordPattern([])!
+        }
+    }
+
+    private struct PickerCache {
+        let file: URL, date: Date, words: NSRegularExpression
+    }
+    private static let pickerCache = Mutex<PickerCache?>(nil)
+
+    private static func wordPattern(_ names: [String]) -> NSRegularExpression? {
+        let longestFirst = names.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern)
+        return try? NSRegularExpression(pattern: #"\b("# + (longestFirst + [builtInWords]).joined(separator: "|") + #")\b"#)
+    }
+
+    /// Every model's name, API id and short names; nil when the file isn't a list this version can read.
+    private static func registryNames(_ file: URL) -> [String]? {
+        struct Registry: Decodable {
+            struct Meta: Decodable { let schema_version: Int }
+            struct Model: Decodable { let name: String, api_id: String, aliases: [String] }
+            let meta: Meta, models: [Model]
+        }
+        guard let data = try? Data(contentsOf: file), let list = try? JSONDecoder().decode(Registry.self, from: data),
+            list.meta.schema_version == 5
+        else { return nil }
+        return list.models.flatMap { [$0.name, $0.api_id] + $0.aliases }
+    }
 
     /// A model picker's label, or nil. Usage meters also name the model ("Usage: Weekly · Fable: 51%,
     /// Resets Mon 12:00 PM" next to Claude Code's message box) but show a percentage; pickers never do.

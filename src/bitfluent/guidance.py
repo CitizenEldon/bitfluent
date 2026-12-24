@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .targets import MODEL_NAMES, Target
+from .targets import Catalogue, Target, catalogue
 
 DEFAULT_PACK = Path.home() / ".agents" / "skills" / "prompting-guides"
 IMAGE_LABS = {"bfl"}  # labs whose targets are image models: their image-prompt file is the general file
@@ -122,7 +122,7 @@ class Pack:
         return found
 
 
-def apply_aliases(target: Target, pack: Pack) -> Target:
+def apply_aliases(target: Target, pack: Pack, models: Catalogue | None = None) -> Target:
     """Resolve "@alias" model keys (ChatGPT "Latest", Gemini "Auto") to the model the pack names."""
     if not target.model_key.startswith("@"):
         return target
@@ -132,7 +132,7 @@ def apply_aliases(target: Target, pack: Pack) -> Target:
     model_id = entry.get("value", "")
     if not model_id:
         return replace(target, model_key="")
-    return replace(target, model_key=model_id, model=MODEL_NAMES.get(model_id, model_id))
+    return replace(target, model_key=model_id, model=(models or catalogue()).names.get(model_id, model_id))
 
 
 @dataclass

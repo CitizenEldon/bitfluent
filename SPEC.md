@@ -35,7 +35,7 @@ The engine detects the lab and the **surface** (where the prompt is typed) from 
 
 | Lab | Surfaces | Picker labels (examples) | Default target |
 |---|---|---|---|
-| Anthropic | Claude app `com.anthropic.claudefordesktop` (Code tab = `claude-code`), claude.ai, terminal `claude` | Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable/Mythos 5.2 | Claude Opus 5.5 (Claude Code: its configured model) |
+| Anthropic | Claude app `com.anthropic.claudefordesktop` (Code tab = `claude-code`), claude.ai, terminal `claude` | Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2, Mythos 5.2 | The model the registry lists as “Opus”. In Claude Code, a recognized configured model takes precedence over this default. |
 | OpenAI | ChatGPT desktop `com.openai.codex` (Work and Codex share the Codex tag), ChatGPT Classic `com.openai.chat`, chatgpt.com, terminal `codex` | GPT-6.3 Astra, GPT-6.2 Astra/Sol, Latest / GPT-6.2 Instant…Extra High, GPT-6.1, GPT-6, 6 Pro, GPT-5.6. “Astra” alone means GPT-6.3 Astra. | Chat uses the pack’s ChatGPT “Latest” alias (currently GPT-6.2 Sol). For the Codex tag, Bitfluent uses the model in `~/.codex/config.toml` if it recognizes the ID. Otherwise it falls back to GPT-6.2 Sol. |
 | Google | Gemini app, gemini.google.com, Antigravity `com.google.antigravity`, terminals `agy`, `gemini` | Auto, Helium, Hydrogen, Argon, Neon, Carbon, 3.8 Flash | Gemini app/web: "Auto", read from Google's help page (Hydrogen). Antigravity, agy, Gemini CLI: Gemini 4 Neon |
 | xAI, Meta, Qwen, Moonshot, Z.ai, DeepSeek, MiniMax | grok.com, meta.ai, chat.qwen.ai, kimi.com, chat.z.ai, chat.deepseek.com, agent.minimax.io; Grok Build app `com.todesktop.230313mzl4w4u92` (formerly Cursor), Grok Bot `com.anysphere.sand`; terminals `grok`, `muse`, `qwen`, `opencode` (its configured model decides the lab), `hermes` (the model id in its footer decides the lab). In Antigravity, Grok Build, Hermes and OpenCode a picker label or model id from any lab picks that lab | Grok 4.7, Muse Wonder/Spark, Qwen4, K3.1, GLM-5.3/5.4, … | The lab's general guidance only (consumer defaults aren't documented) |
@@ -43,6 +43,12 @@ The engine detects the lab and the **surface** (where the prompt is typed) from 
 | Other | anything else | — | No guidance: the rewrite instructions alone |
 
 In a terminal, the model an agent shows on screen (its status lines below the input, else the three lines above) is read like a picker label and wins over the agent's config file.
+
+**Model names.** The engine recognizes the names, API IDs and short names (“Opus 5.6”) listed in the public [model registry](https://github.com/CitizenEldon/prompting-guides/blob/model-list/models.json), in the guidance pack's catalogue and in `targets.py`, so a new model needs no app update. `registry.py` downloads the registry at most once a day to `models-overview.json` in the support folder. Without a usable download it reads the copy shipped in the app. A file with another `meta.schema_version` is ignored. The app adds the same names to the words by which it recognizes a model picker (`Access.pickerWords`). In a label:
+
+1. A name with a version (“GPT-6.2 Astra”) decides first, the longest first.
+2. Then the patterns in `targets.py` that matched a version (“GPT-6 Pro”).
+3. For a family name alone (“Astra”), the registry decides, then the patterns.
 
 ### 3. Guidance
 - **Source:** the `prompting-guides` pack (`~/.agents/skills/prompting-guides`), built and kept current by the separate [prompting-guides](https://github.com/CitizenEldon/prompting-guides) tool, or the app's own copy of it (§10). The pack holds the labs' pages verbatim and, under `views/rewrite/`, reading files of the passages that bear on wording a typed request, copied word for word. The engine only reads these files, and re-reads them when the pack's watcher updates them. Nobody summarises or edits the guidance by hand.
@@ -72,24 +78,7 @@ The rewriter returns the rewrite inside `<rewrite>` tags, which the engine remov
 - Use `thinking_level` (`low`, `medium`, `high`; Argon defaults to `medium`. Neon adds `xhigh` and defaults to `high`). Gemini 4 ignores `temperature`, `top_p` and `top_k`.
 - Explicit caching isn't available in the Interactions API; accept implicit caching.
 
-**Model IDs and prices** per 1M tokens (input / cached input / output). Check IDs against each lab's models endpoint.
-
-| Model | ID | Price |
-|---|---|---|
-| Claude Haiku 5.5 | `claude-haiku-5-5` | $0.10 / ~$0.01 / $0.50 |
-| Claude Sonnet 5.5 | `claude-sonnet-5-5` | $2 / $0.10 / $10 |
-| Claude Opus 5.5 | `claude-opus-5-5` | $4 / $0.20 / $20 |
-| Claude Fable 5.2 (judge) | `claude-fable-5-2` | $8 / $0.20 / $40 |
-| GPT-6 Luna | `gpt-6-luna` | $0.10 / $0.01 / $0.50 |
-| GPT-6.1 Terra | `gpt-6.1-terra` | $1 / $0.05 / $5 |
-| GPT-6.1 Sol | `gpt-6.1-sol` | $2 / $0.10 / $10 |
-| [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | `gpt-6.3-astra` | $8 / $0.40 / $40 at standard rates for requests with up to 272,000 input tokens |
-| GPT-6 Astra (judge) | `gpt-6-astra` | $10 / $1 / $50 |
-| Gemini Helium | `gemini-helium` | $1.50 / $0.075 / $7.50 |
-| Gemini 4 Hydrogen | `gemini-4-hydrogen` | $1.50 / $0.075 / $7.50 |
-| Gemini 4 Argon | `gemini-4-argon` | $4 / $0.20 / $20 |
-| Gemini 4 Neon | `gemini-4-neon` | $3 / $0.15 / $15 |
-| Gemini 4 Carbon (judge) | `gemini-4-carbon` | same as Argon |
+**Model IDs and prices** are in the [model registry](https://github.com/CitizenEldon/prompting-guides/blob/model-list/models.json). Costs use its Standard price in force on the day, for requests in the lowest input-token band. `pricing.py` holds the prices used when the registry has none for a model. Check IDs against each lab's models endpoint.
 
 Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-hour TTL.
 

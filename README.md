@@ -29,7 +29,7 @@ Requires macOS 27 on Apple silicon.
 
 ## What it sends where
 
-Each rewrite sends your prompt, a few recent messages from the same window (for context) and the relevant passages of the lab's guidance pages to the rewriter you chose, through that provider's API with your key. Apart from downloading the guidance library from the labs' sites, Bitfluent sends nothing anywhere else. History stays on your Mac, in `~/Library/Application Support/Bitfluent/`.
+Each rewrite sends your prompt, a few recent messages from the same window (for context) and the relevant passages of the lab's guidance pages to the rewriter you chose, through that provider's API with your key. Bitfluent also downloads the guidance library from the labs' sites and, once a day, a [list of model names and prices](https://github.com/CitizenEldon/prompting-guides/blob/model-list/models.json) from GitHub. It sends nothing anywhere else. History stays on your Mac, in `~/Library/Application Support/Bitfluent/`.
 
 ## Tested
 

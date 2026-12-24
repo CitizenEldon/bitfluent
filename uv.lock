@@ -64,7 +64,7 @@ wheels = [
 
 [[package]]
 name = "bitfluent"
-version = "0.1.13"
+version = "0.1.14"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
@@ -646,7 +646,7 @@ wheels = [
 [[package]]
 name = "prompting-guides"
 version = "0.1.0"
-source = { git = "https://github.com/CitizenEldon/prompting-guides#e7d3878af68848cbd03ca9c2a2c1d8fea8dbbf47" }
+source = { git = "https://github.com/CitizenEldon/prompting-guides#91b6fbd4f6c00702daca1d3c09f21c51adb5c92e" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "markdown-it-py" },

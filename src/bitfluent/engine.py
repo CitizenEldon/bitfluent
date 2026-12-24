@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from . import config as config_mod
-from . import guidance, guides, history, keys, pricing, prompt
+from . import guidance, guides, history, keys, pricing, prompt, registry
 from .backends.anthropic_backend import AnthropicBackend
 from .backends.base import Backend, BackendError, Completion
 from .backends.custom_backend import CustomBackend
 from .backends.gemini_backend import GeminiBackend
 from .backends.openai_backend import OpenAIBackend
-from .targets import DEFAULT_BY_LAB, MODEL_NAMES, PLACES, Surface, Target, resolve
+from .targets import PLACES, Catalogue, Surface, Target, catalogue, lab_of, resolve
 
 log = logging.getLogger(__name__)
 
@@ -124,9 +124,22 @@ class Engine:
             self._build_backends()
 
     def target_for(self, surface: Surface | None, model_label: str = "", lab: str = "") -> Target:
+        known = self.catalogue()
         return guidance.apply_aliases(
-            resolve(surface or Surface(), model_label=model_label, lab_override=lab), self.pack
+            resolve(surface or Surface(), model_label=model_label, lab_override=lab, models=known), self.pack, known
         )
+
+    def catalogue(self) -> Catalogue:
+        return catalogue(registry.models(), self.pack.models())
+
+    def text_models(self) -> list[dict]:
+        """Models to offer as a target, as {id, name, lab}: the pack's text models, then current ones
+        that only the registry has."""
+        known = self.catalogue()
+        listed = [m for m in self.pack.models() if m.get("modality", "text") == "text"]
+        current = [known.phrases[m["api_id"].lower()] for m in registry.models() if m["status"] == "current"]
+        ids = [m["id"] for m in listed] + [i for i in current if not self.pack.model(i)]
+        return [{"id": i, "name": known.names[i], "lab": lab_of(i)} for i in dict.fromkeys(ids)]
 
     def guidance_for(self, target: Target) -> guidance.Guidance:
         """Assembled pages for a target; rebuilt when the pack's watcher has updated it."""
@@ -209,32 +222,29 @@ class Engine:
 
     def rule_choices(self) -> dict:
         """What Settings offers for a rule: target models by lab, and places."""
-        models = [m for m in self.pack.models() if m.get("modality", "text") == "text"]
         return {
-            "targets": [
-                {"id": m["id"], "name": MODEL_NAMES.get(m["id"]) or m["name"], "lab": m["lab"]} for m in models
-            ],
+            "targets": self.text_models(),
             "places": [{"id": k, "name": v} for k, v in PLACES.items()],
         }
 
     def candidates(self, target: Target) -> list[dict]:
         """Models to offer when the target isn't known: the lab's text models, the default first.
         For an app with no known lab, the three big labs' defaults."""
-        models = [m for m in self.pack.models() if m.get("modality", "text") == "text"]
+        models = self.text_models()
         if target.lab == "other":
-            ids = [DEFAULT_BY_LAB[lab][1] for lab in ("anthropic", "openai", "google")]
+            ids = [self.target_for(None, lab=lab).model_key for lab in ("anthropic", "openai", "google")]
         else:
             ids = [m["id"] for m in models if m["lab"] == target.lab]
         first = target.model_key if target.model_key in ids else ""
         ordered = ([first] if first else []) + [i for i in ids if i != first]
         names = {m["id"]: m["name"] for m in models}
-        return [{"id": i, "name": MODEL_NAMES.get(i) or names.get(i, i)} for i in ordered]
+        return [{"id": i, "name": names.get(i, i)} for i in ordered]
 
     def chosen_target(self, target: Target, model_key: str) -> Target:
         """The target after the user picked a model in the ask step."""
-        entry = self.pack.model(model_key) or {}
-        name = MODEL_NAMES.get(model_key) or entry.get("name", model_key)
-        return replace(target, lab=entry.get("lab", target.lab), model=name, model_key=model_key, source="chosen")
+        name = self.catalogue().names.get(model_key)
+        lab = lab_of(model_key) if name else target.lab
+        return replace(target, lab=lab, model=name or model_key, model_key=model_key, source="chosen")
 
     def rewrite(
         self,

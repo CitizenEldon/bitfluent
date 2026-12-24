@@ -29,7 +29,8 @@ class Target:
         return asdict(self)
 
 
-# Display names for model ids. "@name" ids are product aliases (ChatGPT "Latest", Gemini "Auto") that
+# Display names for model ids, beside those of the registry (registry.py), which has newer models and
+# wins where both name one. "@name" ids are product aliases (ChatGPT "Latest", Gemini "Auto") that
 # the guidance pack resolves from the labs' own help pages; see guidance.apply_aliases.
 MODEL_NAMES = {
     "claude-opus-5-5": "Claude Opus 5.5",
@@ -164,7 +165,8 @@ APP_MODES = {
     ("com.anthropic.claudefordesktop", "code"): (f"Claude Code in the Claude desktop app ({AGENT})", "claude-code"),
 }
 
-# Picker labels -> model id. Matched case-insensitively, first match wins.
+# Picker labels -> model id, for what the catalogue's names don't cover (model_from_label). Matched
+# case-insensitively, first match wins.
 ANTHROPIC_LABELS = [
     (r"opus\s*5\.5", "claude-opus-5-5"),
     (r"sonnet\s*5\.5", "claude-sonnet-5-5"),
@@ -303,66 +305,108 @@ MODEL_ID_LABS = (
 )
 
 
-def model_id_in(label: str) -> tuple[str, str] | None:
-    """A known model id written out in the label ("gpt-6.2-astra", "claude-opus-5-5"), with its lab."""
+def lab_of(model_id: str) -> str:
+    return next((lab for prefix, lab in MODEL_ID_LABS if model_id.lower().startswith(prefix)), "other")
+
+
+@dataclass
+class Catalogue:
+    names: dict[str, str]  # model id -> display name
+    phrases: dict[str, str]  # an id, a name or a short name a picker shows ("Opus 5.6") -> model id
+
+
+def catalogue(registry_models: list[dict] = (), pack_models: list[dict] = ()) -> Catalogue:
+    """The models of the registry, MODEL_NAMES and the guidance pack. When they file a model under
+    different ids, the id in MODEL_NAMES or the pack is used, since guidance and saved rules use it.
+    Family names alone ("Opus") come from the registry."""
+    pack_ids = {i: m["id"] for m in reversed(pack_models) for i in m.get("aliases", [])}
+    pack_ids |= {m["id"]: m["id"] for m in pack_models}
+    filed = pack_ids | {i: i for i in MODEL_NAMES}
+    names: dict[str, str] = {}
+    phrases: dict[str, str] = {}
+
+    def add(model_id: str, name: str, aliases: list[str]) -> None:
+        for phrase in (model_id, name, name.removeprefix("Claude "), *aliases):
+            phrases.setdefault(phrase.lower(), model_id)
+
+    for m in registry_models:
+        own = (m["api_id"], *m["aliases"])
+        model_id = filed.get(m["api_id"]) or next((i for i in own if filed.get(i) == i), m["api_id"])
+        if model_id in own:
+            names.setdefault(model_id, m["name"])
+        add(model_id, m["name"], list(own))
+    for model_id, name in MODEL_NAMES.items():
+        add(model_id, names.setdefault(model_id, name), [name])
+    for m in pack_models:
+        # Family names come from the registry: the pack's include "grok", which is also in app names.
+        versioned = [i for i in m.get("aliases", []) if re.search(r"\d", i)]
+        add(m["id"], names.setdefault(m["id"], m["name"]), versioned)
+    return Catalogue(names, phrases)
+
+
+def phrase_in(label: str, models: Catalogue, lab: str = "", versioned: bool | None = None) -> str:
+    """The model whose id, name or short name is written in the label, the longest first; "" if none.
+    `lab` limits it to one lab's models, `versioned` to phrases with (True) or without a digit."""
     text = (label or "").lower()
-    for model_id in sorted(MODEL_NAMES, key=len, reverse=True):
-        if re.search(rf"(?<![\w.-]){re.escape(model_id.lower())}(?![\w.-])", text):
-            lab = next((lab for prefix, lab in MODEL_ID_LABS if model_id.lower().startswith(prefix)), "other")
-            return lab, model_id
-    return None
-
-
-def lab_and_model_from_label(label: str) -> tuple[str, str] | None:
-    """For surfaces that run any lab's models: a known model id in the label, else any lab's picker words."""
-    if found := model_id_in(label):
-        return found
-    for lab in LABELS:
-        picked = model_from_label(lab, label)
-        # "Auto" is the Gemini app's mode: a known target only on Google's surfaces (SPEC §2).
-        if picked and picked != "@gemini-app-auto":
-            return lab, picked
-    return None
-
-
-def model_from_label(lab: str, label: str) -> str | None:
-    text = (label or "").lower()
-    for pattern, model_id in LABELS.get(lab, []):
-        if re.search(pattern, text):
+    for phrase in sorted(models.phrases, key=len, reverse=True):
+        model_id = models.phrases[phrase]
+        if (lab and lab_of(model_id) != lab) or versioned not in (None, bool(re.search(r"\d", phrase))):
+            continue
+        pattern = r"[\s-]*".join(re.escape(word) for word in re.split(r"[\s-]+", phrase))
+        if re.search(rf"(?<![\w.-]){pattern}(?![\w.-])", text):
             return model_id
-    return None
+    return ""
 
 
-def _target(lab: str, model_id: str, desc: str, tag: str, source: str) -> Target:
-    name = MODEL_NAMES.get(model_id) or (
-        DEFAULT_BY_LAB[lab][0] if not model_id or model_id.startswith("@") else model_id
-    )
-    return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag, source=source)
+def model_from_label(label: str, models: Catalogue, lab: str = "") -> str:
+    """The model a picker label names, among one lab's models or any lab's; "" if none. A name with a
+    version decides first, then a pattern that matched a version, so "GPT-6 Pro" isn't read as a newer
+    "Pro". For a bare family name ("Astra") the catalogue, which follows new releases, decides."""
+    if found := phrase_in(label, models, lab, versioned=True):
+        return found
+    family = phrase_in(label, models, lab, versioned=False)
+    text = (label or "").lower()
+    for one in [lab] if lab else LABELS:
+        for pattern, model_id in LABELS.get(one, []):
+            if match := re.search(pattern, text):
+                # "Auto" is the Gemini app's mode: a known target only on Google's surfaces (SPEC §2).
+                if model_id == "@gemini-app-auto" and not lab:
+                    break
+                return model_id if re.search(r"\d", match.group()) else family or model_id
+    return family
 
 
-def resolve(surface: Surface, model_label: str = "", lab_override: str = "") -> Target:
+def resolve(
+    surface: Surface, model_label: str = "", lab_override: str = "", *, models: Catalogue | None = None
+) -> Target:
+    models = models or catalogue()
     lab, desc, tag = detect_lab(surface)
     if lab_override and lab_override != lab:
         lab, tag = lab_override, ""  # the surface says nothing about this lab's products
     if lab not in DEFAULT_BY_LAB:
         lab = "other"
-    exact = model_id_in(model_label)
-    picked = exact[1] if exact and exact[0] == lab else model_from_label(lab, model_label)
-    if picked:
-        return _target(lab, picked, desc, tag, "label")
+
+    def target(lab: str, model_id: str, source: str) -> Target:
+        name = models.names.get(model_id) or (
+            DEFAULT_BY_LAB[lab][0] if not model_id or model_id.startswith("@") else model_id
+        )
+        return Target(lab=lab, model=name, model_key=model_id, surface=desc, surface_tag=tag, source=source)
+
+    if lab != "other" and (picked := model_from_label(model_label, models, lab)):
+        return target(lab, picked, "label")
     # Any lab's model: on surfaces that run several labs, and where the lab is unknown (a terminal
     # whose agent wasn't identified still shows "GPT-6.2-Astra xhigh" on screen).
-    if (tag in MULTI_LAB or lab == "other") and (found := lab_and_model_from_label(model_label)):
-        return _target(found[0], found[1], desc, tag, "label")
+    if (tag in MULTI_LAB or lab == "other") and (picked := model_from_label(model_label, models)):
+        return target("openai" if picked == "@chatgpt-latest" else lab_of(picked), picked, "label")
     configured = configured_model(tag) if surface.terminal_process or tag in ("claude-code", "codex") else ""
     if tag == "opencode" and "/" in configured:  # OpenCode: "anthropic/claude-opus-5-5" picks the lab too
         provider, configured = configured.split("/", 1)
         lab = provider if provider in ("anthropic", "openai", "google", "xai") else lab
-    if configured and configured in MODEL_NAMES:
-        return _target(lab, configured, desc, tag, "configured")
+    if configured and (found := phrase_in(configured, models)):
+        return target(lab_of(found), found, "configured")
     if lab == "other" and model_label.strip():
         # A model name Bitfluent doesn't know (OpenCode's "Big Pickle"): general guidance, no question.
-        return _target(lab, "", desc, tag, "label")
-    if tag in DEFAULT_BY_TAG:
-        return _target(lab, DEFAULT_BY_TAG[tag], desc, tag, "default")
-    return _target(lab, DEFAULT_BY_LAB[lab][1], desc, tag, "default")
+        return target(lab, "", "label")
+    if lab == "anthropic" and (opus := phrase_in("opus", models, lab)):
+        return target(lab, opus, "default")
+    return target(lab, DEFAULT_BY_TAG.get(tag) or DEFAULT_BY_LAB[lab][1], "default")

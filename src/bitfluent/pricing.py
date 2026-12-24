@@ -1,4 +1,6 @@
-"""USD per 1M tokens: (input, cached input, output), as in SPEC §5."""
+"""USD per 1M tokens: (input, cached input, output). The registry's price wins; this table fills its gaps."""
+
+from . import registry
 
 PRICES: dict[str, tuple[float, float, float]] = {
     "claude-haiku-5-5": (0.10, 0.01, 0.50),
@@ -22,7 +24,7 @@ CACHE_WRITE_MULT = {"5m": 1.25, "1h": 2.0, "30m": 1.25, "12h": 2.5}
 
 
 def cost(model: str, usage: dict, cache_ttl: str = "5m") -> float | None:
-    price = PRICES.get(model)
+    price = registry.price(model) or PRICES.get(model)
     if price is None:
         return None
     inp, cached, out = price
