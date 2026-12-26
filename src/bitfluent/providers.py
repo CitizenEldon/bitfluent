@@ -2,10 +2,6 @@
 
 import re
 
-import anthropic
-import openai
-from google import genai
-
 from . import registry
 from .targets import MODEL_NAMES
 
@@ -23,9 +19,13 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
     on a bad key. Names are the provider's own where its list has them (Anthropic, Google); OpenAI's
     list has none, so they follow OpenAI's style."""
     if provider == "anthropic":
+        import anthropic
+
         models = anthropic.Anthropic(api_key=key, max_retries=0, timeout=15).models.list()
         return sorted((m.id, m.display_name or m.id) for m in models)
     if provider in ("openai", "custom"):
+        import openai
+
         client = openai.OpenAI(api_key=key or "none", base_url=base_url or None, max_retries=0, timeout=15)
         ids = [m.id for m in client.models.list()]
         if provider == "openai":  # text models only (no image, audio, embedding or moderation models)
@@ -33,6 +33,8 @@ def list_named(provider: str, key: str, base_url: str = "") -> list[tuple[str, s
             return sorted((i, openai_name(i)) for i in ids)
         return sorted((i, i) for i in ids)
     if provider == "google":
+        from google import genai
+
         client = genai.Client(api_key=key, http_options={"timeout": 15_000})
         out = []
         for m in client.models.list():
@@ -75,6 +77,8 @@ def split_current(provider: str, ids: list[str]) -> tuple[list[str], list[str], 
 
 def check_key(provider: str, key: str, base_url: str = "") -> dict:
     """A models-list call with the key. OpenAI restricted keys may lack model listing: that's valid."""
+    import openai
+
     try:
         list_named(provider, key, base_url)
     except openai.PermissionDeniedError:
