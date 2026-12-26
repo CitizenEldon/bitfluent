@@ -266,6 +266,11 @@ def serve() -> None:
             except Exception as exc:  # noqa: BLE001
                 log.error("guidance for %s unavailable: %s", lab, exc)
 
+        try:
+            engine.backend_for(engine.cfg["rewriter"]["model"])
+        except (BackendError, ValueError):
+            pass  # First run or a rewriter without a key.
+
     Handler.engine = engine
     Handler.token = token
     Handler.guides = guides.Guides(on_change=lambda: (engine.reload(), warm()))

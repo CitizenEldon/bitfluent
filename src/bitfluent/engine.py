@@ -10,12 +10,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import config as config_mod
-from . import guidance, guides, history, pricing, prompt, registry
-from .backends.anthropic_backend import AnthropicBackend
+from . import guidance, guides, history, pricing, prompt, providers, registry
 from .backends.base import Backend, BackendError, Completion
-from .backends.custom_backend import CustomBackend
-from .backends.gemini_backend import GeminiBackend
-from .backends.openai_backend import OpenAIBackend
 from .targets import PLACES, Catalogue, Surface, Target, catalogue, lab_of, resolve
 
 log = logging.getLogger(__name__)
@@ -23,12 +19,20 @@ log = logging.getLogger(__name__)
 
 def _make_backend(provider: str, key: str, cfg: dict) -> Backend:
     if provider == "anthropic":
+        from .backends.anthropic_backend import AnthropicBackend
+
         return AnthropicBackend(key, cache_ttl=cfg.get("anthropic", {}).get("cache_ttl", "1h"))
     if provider == "openai":
+        from .backends.openai_backend import OpenAIBackend
+
         return OpenAIBackend(key)
     if provider == "google":
+        from .backends.gemini_backend import GeminiBackend
+
         return GeminiBackend(key)
     if provider == "custom":
+        from .backends.custom_backend import CustomBackend
+
         return CustomBackend(key, (cfg.get("custom_provider") or {}).get("base_url", ""))
     raise ValueError(provider)
 
@@ -60,7 +64,7 @@ def error_kind(exc: Exception) -> str:
 class Engine:
     def __init__(self):
         self.cfg = config_mod.load()
-        self.backends: dict[str, Backend] = {}
+        self.backends: dict[str, Backend | None] = {}
         self.keys: dict[str, str] = {}  # in memory only
         self.pack = guidance.Pack(guides.pack_path())
         self._guidance: dict[tuple, guidance.Guidance] = {}
@@ -88,26 +92,38 @@ class Engine:
                     self.keys[provider] = key
                 else:
                     self.keys.pop(provider, None)
-            self._build_backends()
+            self._reset_backends()
             return sorted(self.backends)
 
-    def _build_backends(self) -> None:
-        built: dict[str, Backend] = {}
-        for provider, key in self.keys.items():
-            if provider == "custom" and not (self.cfg.get("custom_provider") or {}).get("base_url"):
-                continue
-            try:
-                built[provider] = _make_backend(provider, key, self.cfg)
-            except Exception as exc:  # noqa: BLE001 - keep the other backends usable
-                log.error("backend %s failed to start: %s", provider, exc)
-        self.backends = built  # replaced whole: a rewrite in progress never sees a half-built set
+    def _reset_backends(self) -> None:
+        # A configured provider starts with no client. Import its SDK only on first use.
+        self.backends = {
+            provider: None
+            for provider in self.keys
+            if provider in providers.PROVIDERS
+            and (provider != "custom" or (self.cfg.get("custom_provider") or {}).get("base_url"))
+        }
+
+    def backend_for(self, model: str) -> Backend:
+        with self._lock:
+            provider = config_mod.provider_for(model, self.cfg)
+            if provider in self.backends and self.backends[provider] is None:
+                try:
+                    self.backends[provider] = _make_backend(provider, self.keys[provider], self.cfg)
+                except Exception as exc:  # noqa: BLE001 - keep the other backends usable
+                    log.error("backend %s failed to start: %s", provider, exc)
+                    del self.backends[provider]
+            backend = self.backends.get(provider)
+            if backend is None:
+                raise BackendError(f"no API key loaded for {provider}")
+            return backend
 
     def reload(self) -> None:
         with self._lock:
             self.cfg = config_mod.load()
             self.pack = guidance.Pack(guides.pack_path())
             self._guidance.clear()
-            self._build_backends()
+            self._reset_backends()
 
     def target_for(self, surface: Surface | None, model_label: str = "", lab: str = "") -> Target:
         known = self.catalogue()
@@ -148,10 +164,7 @@ class Engine:
         max_output_tokens: int = 16000,
         timeout: float | None = None,
     ) -> Completion:
-        provider = config_mod.provider_for(model, self.cfg)
-        backend = self.backends.get(provider)
-        if backend is None:
-            raise BackendError(f"no API key loaded for {provider}")
+        backend = self.backend_for(model)
         retries = int(self.cfg["service"].get("retries", 1))
         limit = "timeout_s" if effort in ("none", "minimal", "low") else "timeout_thinking_s"
         for attempt in range(retries + 1):
