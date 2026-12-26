@@ -20,5 +20,5 @@ eval/local/
 # Design references copied from Apple (not ours to publish)
 design/reference/
 
-# SF Symbols rendered from macOS for the design mockups (Apple licence: not for redistribution)
+# SF Symbols rendered from macOS for past design drawings (Apple licence: not for redistribution)
 design/round-*/assets/sf.css
