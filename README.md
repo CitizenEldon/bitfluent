@@ -52,6 +52,6 @@ app/engine.sh                                   # the Python engine the app embe
 ENGINE_DIR=$PWD/app/build/engine app/build.sh   # app/build/Bitfluent.app (ad hoc; SIGN_IDENTITY to sign)
 ```
 
-The engine is also a command-line tool. Run `uv sync` and `.venv/bin/bitfluent install-agent`, which starts a separate local service (a LaunchAgent). That service reads its keys with the 1Password CLI from the `op://` references under `[keys]` in `config.toml`; the app never uses 1Password and keeps its keys in the Keychain. Then `.venv/bin/bitfluent rewrite --target anthropic:"Opus 5.5" draft.txt` rewrites `draft.txt` through that service. `SPEC.md` describes the design and the app's engine API.
+`SPEC.md` describes the design and the app's engine API.
 
 MIT licence. The prompting guides belong to their labs. This repository holds none of their pages; each install downloads the pages for its own use.

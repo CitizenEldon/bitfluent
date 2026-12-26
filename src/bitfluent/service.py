@@ -1,10 +1,9 @@
-"""Background HTTP service on 127.0.0.1 with a bearer token (SPEC §1)."""
+"""The HTTP service on 127.0.0.1, with a bearer token, that the Mac app talks to (SPEC §1, §10)."""
 
 import hmac
 import json
 import logging
 import os
-import secrets
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,14 +22,6 @@ MAX_BODY = 2_000_000
 def _surface(body: dict) -> Surface:
     s = body.get("surface") or {}
     return Surface(**{k: str(s.get(k) or "") for k in Surface.__dataclass_fields__})
-
-
-def ensure_token() -> str:
-    paths.ensure_dirs()
-    if not paths.TOKEN.exists():
-        paths.TOKEN.write_text(secrets.token_urlsafe(32))
-    paths.TOKEN.chmod(0o600)
-    return paths.TOKEN.read_text().strip()
 
 
 def setup_logging() -> None:
@@ -166,8 +157,6 @@ class Handler(BaseHTTPRequestHandler):
                 model_label=body.get("model_label", ""),
                 context=body.get("context", ""),
                 lab=body.get("lab", ""),
-                rewriter=body.get("rewriter"),
-                log_history=body.get("log_history", True),
                 model_key=body.get("model_key", ""),
                 request_id=str(body.get("request_id") or ""),
             )
@@ -224,9 +213,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/guides/install":
             started = self.guides.start(full=True)
             return self._send(200, {"ok": True, "started": started})
-        if path == "/v1/reload":
-            self.engine.reload()
-            return self._send(200, {"ok": True})
         return self._send(404, {"ok": False, "error": "not found"})
 
     def _setting_changes(self, body: dict) -> dict:
@@ -259,16 +245,14 @@ class Handler(BaseHTTPRequestHandler):
         return changes
 
 
-def serve(app: bool = False) -> None:
-    """Run the HTTP service. With app=True (the Mac app's child process, SPEC §10): a free port printed
-    as one JSON line, the token from BITFLUENT_TOKEN, keys as one JSON line on stdin, exit when stdin closes."""
+def serve() -> None:
+    """Run the HTTP service as the Mac app's child process (SPEC §10): a free port printed as one JSON
+    line, the token from BITFLUENT_TOKEN, keys as one JSON line on stdin, exit when stdin closes."""
     setup_logging()
-    token = os.environ.get("BITFLUENT_TOKEN", "") if app else ensure_token()
-    if app and len(token) < 16:
+    token = os.environ.get("BITFLUENT_TOKEN", "")
+    if len(token) < 16:
         raise SystemExit("BITFLUENT_TOKEN missing or too short")
-    engine = Engine(app_mode=app)
-    if not app:
-        log.info("service starting, version %s, keys: %s", __version__, engine.load_keys())
+    engine = Engine()
 
     def warm():
         info = engine.pack_info()
@@ -285,16 +269,12 @@ def serve(app: bool = False) -> None:
     Handler.engine = engine
     Handler.token = token
     Handler.guides = guides.Guides(on_change=lambda: (engine.reload(), warm()))
-    host, port = engine.cfg["service"]["host"], 0 if app else int(engine.cfg["service"]["port"])
+    host = engine.cfg["service"]["host"]
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("refusing to listen on a non-loopback address")
-    httpd = ThreadingHTTPServer((host, port), Handler)
+    httpd = ThreadingHTTPServer((host, 0), Handler)
     log.info("listening on http://%s:%s", host, httpd.server_port)
     registry.keep_current()
-    if not app:
-        threading.Thread(target=warm, daemon=True).start()
-        httpd.serve_forever()
-        return
 
     # Keys first, then the port: when the app sees the port, the engine already has its keys.
     line = sys.stdin.readline()

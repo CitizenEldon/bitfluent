@@ -3,7 +3,7 @@ import Observation
 
 // MARK: - Supervisor and client
 
-/// Starts the Python engine as a child process (`bitfluent serve --app`), hands it the API keys on
+/// Starts the Python engine as a child process (`python3 -I -m bitfluent`), hands it the API keys on
 /// stdin, restarts it if it dies and talks to it over the loopback API.
 @Observable
 final class Engine {
@@ -49,18 +49,18 @@ final class Engine {
         process?.terminate()
     }
 
-    private func command() -> (URL, [String])? {
+    private func python() -> URL? {
         if let dev = ProcessInfo.processInfo.environment["BITFLUENT_ENGINE"], !dev.isEmpty {
-            return (URL(fileURLWithPath: (dev as NSString).expandingTildeInPath), ["serve", "--app"])
+            return URL(fileURLWithPath: (dev as NSString).expandingTildeInPath)
         }
         guard let python = Bundle.main.resourceURL?.appendingPathComponent("engine/bin/python3"),
             FileManager.default.isExecutableFile(atPath: python.path)
         else { return nil }
-        return (python, ["-I", "-m", "bitfluent", "serve", "--app"])
+        return python
     }
 
     private func launch() {
-        guard let (executable, arguments) = command() else {
+        guard let python = python() else {
             failure = "The rewriting engine is missing from this copy of Bitfluent."
             return
         }
@@ -71,8 +71,8 @@ final class Engine {
             .replacingOccurrences(of: "=", with: "")
 
         let p = Process()
-        p.executableURL = executable
-        p.arguments = arguments
+        p.executableURL = python
+        p.arguments = ["-I", "-m", "bitfluent"]
         p.environment = ProcessInfo.processInfo.environment.merging(["BITFLUENT_TOKEN": token]) { $1 }
         let input = Pipe(), output = Pipe()
         p.standardInput = input

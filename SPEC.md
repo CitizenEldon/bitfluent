@@ -16,16 +16,14 @@ The user dictates into a prompt field (mostly in the Claude and ChatGPT desktop 
 ## Components
 
 ```
-src/bitfluent/          Python package (uv): service, CLI, engine, backends, targets, guidance
+src/bitfluent/          Python package (uv): service, engine, backends, targets, guidance
 prompts/                the rewriter's instructions: rewrite_core.md (text), rewrite_image.md (image prompts)
 app/                    the Mac app (Swift) and the scripts that build it with the embedded engine
-launchd/                LaunchAgent template for the service
 ```
 
 ### 1. Engine
 - Python, managed with `uv`, using the official SDKs: `anthropic`, `openai`, `google-genai`. It is an HTTP service on `127.0.0.1` that requires a random bearer token, and it keeps clients and HTTP connections warm.
-- **In the app** it runs as a child process that gets its keys from the app in memory (§9, §10).
-- **For development** it runs as a LaunchAgent (`bitfluent install-agent`) on a fixed port, with its token in a 0600 file under `~/Library/Application Support/Bitfluent/`. At start it reads the keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). In either mode no API key ever goes into an environment variable, a file or a log. A CLI (`bitfluent rewrite --target … < draft.txt`) calls this service.
+- It runs as the app's child process and gets its keys from the app in memory (§9, §10). No API key ever goes into an environment variable, a file or a log.
 - `POST /v1/rewrite`: input is the text, the detected surface (bundle ID, URL, terminal process), the model label read from the app's picker if any, and optional context. Output is the rewrite, target, rewriter model, latency, token usage and cost.
 - Every original and rewrite is appended to a local `history.jsonl`, which "restore original", History and Stats read. When the file passes 5 MB it is renamed `history.jsonl.1` and the older files move up one number; at most three older files are kept, so once there are three, each rotation deletes the oldest. Settings can also delete entries older than a number of days (`history_keep_days`; 0 sets no age limit, but rotation still deletes the oldest file). Logs go to `~/Library/Logs/Bitfluent/`.
 
@@ -97,7 +95,7 @@ Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-h
 The native front end; it does what §6 describes, with OCR in process. Design: `design/round-3/` (`feedback.html` capsule and menu, `window.html` History, Stats and Settings, `first-run.html`); decisions are listed on its `index.html`.
 
 - **Shape:** Swift 6, SwiftUI with AppKit where needed, macOS 27, a menu-bar extra (`LSUIElement`; Dock icon only while the window is open). Swift package in `app/`, built into a bundle by `app/build.sh` with Xcode's toolchain (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`).
-- **Engine:** the app starts the Python engine as a child process (`bitfluent serve --app`) and talks to it over the API in §10. In the bundle the engine is `Contents/Resources/engine/bin/python3 -I -m bitfluent`, a relocatable CPython 3.13 with this package, `prompting-guides` and their dependencies installed. In development, `BITFLUENT_ENGINE` names the command instead (for example a checkout's `.venv/bin/bitfluent`).
+- **Engine:** the app starts the Python engine as a child process and talks to it over the API in §10. In the bundle the engine is `Contents/Resources/engine/bin/python3 -I -m bitfluent`, a relocatable CPython 3.13 with this package, `prompting-guides` and their dependencies installed. In development, `BITFLUENT_ENGINE` names the Python instead (for example a checkout's `.venv/bin/python`).
 - **Keys:** stored by the app in the Keychain (generic password, service `Bitfluent`, account = provider id; this-device-only, not synchronised) and handed to the engine in memory (§10). The engine never reads the Keychain, and keys never go into a file, environment variable or log.
 - **Hotkeys** (user-definable in Settings › Shortcuts): ⌃⌥⌘R rewrite, ⌃⌥⌘Z restore the original, ⌃⌥⌘V paste the last rewrite.
 - **Capture:** the focused element's selected text through Accessibility (`AXSelectedText`, its `AXSelectedTextRange` and the full `AXValue`); if there is no selection, the whole text box; in a terminal agent, its input line as read from the screen (§6); if Accessibility gives nothing, ⌘C (after ⌘A when nothing is selected) with the pasteboard saved and restored.
@@ -112,8 +110,8 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 - **Start at login:** `SMAppService.mainApp`.
 - **Signing:** a stable signing identity, so Accessibility and Screen Recording grants and Keychain access survive rebuilds. Without a Developer ID the app is not notarized.
 
-### 10. Engine API (app mode)
-`bitfluent serve --app` binds `127.0.0.1` on a free port and takes its bearer token from `BITFLUENT_TOKEN`. It reads one JSON line of keys from stdin (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; a missing or empty value means that provider has no key), prints one JSON line `{"port": N}` to stdout once it is listening, and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
+### 10. Engine API
+The engine (`python3 -I -m bitfluent`) binds `127.0.0.1` on a free port and takes its bearer token from `BITFLUENT_TOKEN`. It reads one JSON line of keys from stdin (`{"google": "…", "openai": "…", "anthropic": "…", "custom": "…"}`; a missing or empty value means that provider has no key), prints one JSON line `{"port": N}` to stdout once it is listening, and exits when stdin closes. All endpoints need `Authorization: Bearer <token>` and return JSON with `ok`.
 
 | Method and path | Body or query | Returns |
 |---|---|---|
@@ -131,7 +129,6 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 | `POST /v1/models/check` | `model`, `effort` | `ok`, `error`: one tiny call with the request a rewrite makes, to learn whether the model accepts it |
 | `POST /v1/guides/install` | | `started`: installs or updates the pack in the background |
 | `GET /v1/guides/status` | | `state` (`idle`, `running`, `done`, `failed`), `labs` (`lab`, `name`, `done`, `total`, `failed`, `last_changed`, `pages`), `pages`, `generated_at`, `path`, `managed_by` (`app` or `prompting-guides`), `error` |
-| `POST /v1/reload` | | reads the settings and the pack again |
 
 The pack is `~/.agents/skills/prompting-guides` when that folder holds an `index.json` (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and, while `guides_auto_update` is true, updates while it runs (hourly signal check, daily full refresh). When that pack has no `views/rewrite/`, the engine updates it at start whatever the setting. The custom provider is any OpenAI-compatible Chat Completions endpoint.
 

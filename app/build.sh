@@ -6,7 +6,7 @@
 #   ENGINE_DIR=/path/to/engine SIGN_IDENTITY="Developer ID Application: …" app/build.sh
 #
 # ENGINE_DIR is a relocatable Python with the engine installed (bin/python3 -I -m bitfluent must
-# work from it). It is copied to Contents/Resources/engine. Without it the app runs the command
+# work from it). It is copied to Contents/Resources/engine. Without it the app runs the Python
 # named by the BITFLUENT_ENGINE environment variable (development).
 set -eu
 cd "$(dirname "$0")"

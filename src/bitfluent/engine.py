@@ -1,4 +1,4 @@
-"""The rewrite engine: one per service process. Holds warm clients and assembled guidance."""
+"""The rewrite engine: one per process. Holds warm clients and assembled guidance."""
 
 import logging
 import re
@@ -7,11 +7,10 @@ import time
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from . import config as config_mod
-from . import guidance, guides, history, keys, pricing, prompt, registry
+from . import guidance, guides, history, pricing, prompt, registry
 from .backends.anthropic_backend import AnthropicBackend
 from .backends.base import Backend, BackendError, Completion
 from .backends.custom_backend import CustomBackend
@@ -59,22 +58,15 @@ def error_kind(exc: Exception) -> str:
 
 
 class Engine:
-    def __init__(self, cfg: dict | None = None, app_mode: bool = False):
-        self.app_mode = app_mode  # run by the Mac app: keys come from it, the pack may be the app's own
-        self.cfg = self._config(cfg)
+    def __init__(self):
+        self.cfg = config_mod.load()
         self.backends: dict[str, Backend] = {}
         self.keys: dict[str, str] = {}  # in memory only
-        self.pack = guidance.from_config(self.cfg)
+        self.pack = guidance.Pack(guides.pack_path())
         self._guidance: dict[tuple, guidance.Guidance] = {}
         self._lock = threading.Lock()
 
     # --- setup -------------------------------------------------------------
-    def load_keys(self) -> dict[str, bool]:
-        cli = self.cfg.get("onepassword", {}).get("cli", "op")
-        self.keys = keys.load(self.cfg["keys"], str(Path(cli).expanduser()) if "/" in cli else cli)
-        self._build_backends()
-        return {p: p in self.backends for p in self.cfg["keys"]}
-
     def pack_info(self) -> dict | None:
         """Where the guidance pack is and what it holds; None when none is installed."""
         try:
@@ -88,14 +80,8 @@ class Engine:
             "generated_at": index.get("generated_at"),
         }
 
-    def _config(self, cfg: dict | None = None) -> dict:
-        cfg = cfg or config_mod.load()
-        if self.app_mode:
-            cfg.setdefault("guidance", {})["pack"] = str(guides.pack_path())
-        return cfg
-
     def set_keys(self, new: dict[str, str | None]) -> list[str]:
-        """App mode: keys handed over by the app (from the Keychain). None or "" removes a key."""
+        """Keys handed over by the app (from the Keychain). None or "" removes a key."""
         with self._lock:
             for provider, key in new.items():
                 if key:
@@ -118,8 +104,8 @@ class Engine:
 
     def reload(self) -> None:
         with self._lock:
-            self.cfg = self._config()
-            self.pack = guidance.from_config(self.cfg)
+            self.cfg = config_mod.load()
+            self.pack = guidance.Pack(guides.pack_path())
             self._guidance.clear()
             self._build_backends()
 
@@ -248,8 +234,6 @@ class Engine:
         model_label: str = "",
         context: str = "",
         lab: str = "",
-        rewriter: dict | None = None,
-        log_history: bool = True,
         model_key: str = "",
         request_id: str = "",
     ) -> dict[str, Any]:
@@ -257,7 +241,7 @@ class Engine:
         target = self.target_for(surface, model_label, lab)
         if model_key:
             target = self.chosen_target(target, model_key)
-        rw = dict(rewriter or self.rewriter_for(target))
+        rw = self.rewriter_for(target)
         # No saved level: the model's default from the pack's effort table, as Settings shows it.
         rw["effort"] = rw.get("effort") or self.pack.efforts(rw["model"])[1] or "medium"
         result: dict[str, Any] = {
@@ -299,8 +283,7 @@ class Engine:
             log.exception("rewrite failed")
             result["error"] = f"{type(exc).__name__}: {exc}"
         result["latency_ms"] = int((time.monotonic() - started) * 1000)
-        if log_history:
-            self._log(result, surface, model_label, bool(context), request_id)
+        self._log(result, surface, model_label, bool(context), request_id)
         log.info(
             "rewrite ok=%s target=%s/%s rewriter=%s latency=%sms cost=%s err=%s gap=%s",
             result["ok"],

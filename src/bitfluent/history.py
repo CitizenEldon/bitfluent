@@ -63,13 +63,6 @@ def append(entry: dict, keep_days: int = 0) -> None:
             _pruned = due
 
 
-def last(n: int = 1) -> list[dict]:
-    """The newest n entries as written, newest first (the CLI's `history`)."""
-    if not paths.HISTORY.exists():
-        return []
-    return [json.loads(line) for line in paths.HISTORY.read_text().splitlines()[-n:]][::-1]
-
-
 def load_all() -> list[dict]:
     """Every entry, oldest first, in the shape the app shows."""
     out = []

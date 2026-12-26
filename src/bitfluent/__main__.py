@@ -2,6 +2,6 @@ import sys
 
 sys.dont_write_bytecode = True  # the embedded engine lives in a signed bundle
 
-from . import main
+from .service import serve
 
-main()
+serve()

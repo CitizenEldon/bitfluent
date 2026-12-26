@@ -1,4 +1,4 @@
-"""Filesystem locations used by the service, CLI and front end."""
+"""Filesystem locations used by the engine."""
 
 import os
 import sys
@@ -15,7 +15,6 @@ PROMPTS = DATA / "prompts"
 CONFIG = DATA / "config.toml"
 
 SUPPORT = Path.home() / "Library" / "Application Support" / "Bitfluent"
-TOKEN = SUPPORT / "token"
 HISTORY = SUPPORT / "history.jsonl"
 USER_CONFIG = SUPPORT / "config.toml"  # optional overrides of config.toml
 LOGS = Path.home() / "Library" / "Logs" / "Bitfluent"

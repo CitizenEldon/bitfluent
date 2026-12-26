@@ -3,23 +3,12 @@
 
 [service]
 host = "127.0.0.1"
-port = 47613
 # Per attempt. A slow rewriter (Neon at low) takes up to 26 s for the largest guidance, so a call is
 # given up at 45 s and tried once more (timeouts, dropped connections, rate limits and 5xx errors only).
 timeout_s = 45
 # The same for effort levels above low: Neon at high took 64 s for a 250-word dictation.
 timeout_thinking_s = 120
 retries = 1
-
-# API keys: 1Password secret references, read once by the service with the 1Password CLI into its
-# own memory. Put your real references (and a different CLI path, if any) in the override file.
-[onepassword]
-cli = "op"
-
-[keys]
-anthropic = "op://Private/Anthropic API Key/credential"
-openai = "op://Private/OpenAI API Key/credential"
-google = "op://Private/Google Gemini API Key/credential"
 
 # Default rewriter: Gemini 4 Hydrogen at low thinking, for speed: 2.4-7.4 s per rewrite. Neon at low
 # costs twice as much and waits about 15 s before its first token.
@@ -36,15 +25,6 @@ effort = "low"
 
 [anthropic]
 cache_ttl = "1h"  # "5m" or "1h"; 1h suits bursty use (SPEC §5)
-
-# Guidance comes from the prompting-guides pack, which keeps the passages of the labs' pages that bear
-# on wording a typed request (views/rewrite/), verbatim and current. Per target the rewriter reads
-# three files, in this order: the lab's general file, the target model's file and the file of the
-# product the prompt is typed into (ChatGPT, Codex, Claude Code, Antigravity, ...). When the pack
-# holds nothing for a target, the rewrite instructions are used alone and the rewrite's record
-# names the gap.
-[guidance]
-pack = "~/.agents/skills/prompting-guides"
 
 # Starred rewriter models per provider in the app's model menu (Settings › Rewriter).
 [suggested]

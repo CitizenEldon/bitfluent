@@ -178,7 +178,3 @@ def assemble(target: Target, pack: Pack) -> Guidance:
         raise RuntimeError(f"guidance pack incomplete: {', '.join(missing)} not installed")
     gap = "" if texts else f"the guidance pack holds no rewrite guidance for {target.lab or 'this app'}"
     return Guidance("\n\n".join(texts), sources, gap)
-
-
-def from_config(cfg: dict) -> Pack:
-    return Pack(cfg.get("guidance", {}).get("pack"))
