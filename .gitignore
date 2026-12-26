@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Private data: dictations, eval inputs and outputs
+# Private data of past model comparisons: dictations, results and reports
 eval/data/
 eval/runs/
 eval/reports/

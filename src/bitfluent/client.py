@@ -1,4 +1,4 @@
-"""Small HTTP client for the local service (used by the CLI and the eval harness)."""
+"""Small HTTP client for the local service (used by the CLI)."""
 
 import json
 import urllib.error

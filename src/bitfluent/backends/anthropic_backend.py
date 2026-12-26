@@ -28,22 +28,17 @@ class AnthropicBackend:
         effort: str,
         cache_key: str,
         max_output_tokens: int = 16000,
-        json_schema: dict[str, Any] | None = None,
         timeout: float = 90,
-        cache_ttl: str | None = None,  # per-request override of the configured TTL ("5m" or "1h")
     ) -> Completion:
         cache: dict[str, str] = {"type": "ephemeral"}
-        if (cache_ttl or self.cache_ttl) == "1h":
+        if self.cache_ttl == "1h":
             cache["ttl"] = "1h"
-        output_config: dict[str, Any] = {"effort": effort}
-        if json_schema is not None:
-            output_config["format"] = {"type": "json_schema", "schema": json_schema}
         kwargs: dict[str, Any] = {
             "model": model,
             "max_tokens": max_output_tokens,
             "system": [{"type": "text", "text": system, "cache_control": cache}],
             "messages": [{"role": "user", "content": user}],
-            "output_config": output_config,
+            "output_config": {"effort": effort},
         }
         client = self.client.with_options(timeout=timeout)
         start = time.monotonic()

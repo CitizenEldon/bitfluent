@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, config, guides, history, paths, pricing, providers, registry
+from . import __version__, config, guides, history, paths, providers, registry
 from .backends.base import BackendError
 from .engine import Engine
 from .targets import Surface
@@ -23,14 +23,6 @@ MAX_BODY = 2_000_000
 def _surface(body: dict) -> Surface:
     s = body.get("surface") or {}
     return Surface(**{k: str(s.get(k) or "") for k in Surface.__dataclass_fields__})
-
-
-def _cache_ttl(body: dict) -> str:
-    """The optional Anthropic cache TTL override the eval harness sends."""
-    ttl = body.get("cache_ttl") or ""
-    if ttl not in ("", "5m", "1h"):
-        raise ValueError("cache_ttl must be 5m or 1h")
-    return ttl
 
 
 def ensure_token() -> str:
@@ -50,11 +42,6 @@ def setup_logging() -> None:
     root.addHandler(handler)
     for noisy in ("httpx", "httpx2", "httpcore", "anthropic", "openai", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-
-
-class Server(ThreadingHTTPServer):
-    daemon_threads = True
-    request_queue_size = 64  # the default of 5 resets bursts of parallel eval calls
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -172,10 +159,6 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as exc:
             return self._send(400, {"ok": False, "error": str(exc)})
         path = urlparse(self.path).path
-        try:
-            ttl = _cache_ttl(body) if path in ("/v1/rewrite", "/v1/complete") else ""
-        except ValueError as exc:
-            return self._send(400, {"ok": False, "error": str(exc)})
         if path == "/v1/rewrite":
             result = self.engine.rewrite(
                 body.get("text", ""),
@@ -184,9 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                 context=body.get("context", ""),
                 lab=body.get("lab", ""),
                 rewriter=body.get("rewriter"),
-                core_template=body.get("core_template"),
                 log_history=body.get("log_history", True),
-                cache_ttl=ttl,
                 model_key=body.get("model_key", ""),
                 request_id=str(body.get("request_id") or ""),
             )
@@ -243,37 +224,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/guides/install":
             started = self.guides.start(full=True)
             return self._send(200, {"ok": True, "started": started})
-        if path == "/v1/complete":
-            # Generic model call for the eval harness (judges, candidate rewriters).
-            try:
-                comp = self.engine.complete(
-                    model=body["model"],
-                    system=body.get("system", ""),
-                    user=body["user"],
-                    effort=body.get("effort", "medium"),
-                    cache_key=body.get("cache_key", ""),
-                    json_schema=body.get("json_schema"),
-                    max_output_tokens=int(body.get("max_output_tokens", 16000)),
-                    timeout=body.get("timeout"),
-                    cache_ttl=ttl,
-                )
-            except (BackendError, KeyError, ValueError) as exc:
-                return self._send(200, {"ok": False, "error": str(exc)})
-            except Exception as exc:
-                log.exception("complete failed")
-                return self._send(200, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
-            return self._send(
-                200,
-                {
-                    "ok": True,
-                    "text": comp.text,
-                    "model": comp.model,
-                    "usage": comp.usage,
-                    "latency_ms": comp.latency_ms,
-                    "stop_reason": comp.stop_reason,
-                    "cost_usd": pricing.cost(body["model"], comp.usage, self.engine.cache_ttl(body["model"], ttl)),
-                },
-            )
         if path == "/v1/reload":
             self.engine.reload()
             return self._send(200, {"ok": True})
@@ -338,7 +288,7 @@ def serve(app: bool = False) -> None:
     host, port = engine.cfg["service"]["host"], 0 if app else int(engine.cfg["service"]["port"])
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("refusing to listen on a non-loopback address")
-    httpd = Server((host, port), Handler)
+    httpd = ThreadingHTTPServer((host, port), Handler)
     log.info("listening on http://%s:%s", host, httpd.server_port)
     registry.keep_current()
     if not app:

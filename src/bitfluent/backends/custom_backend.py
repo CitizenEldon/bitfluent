@@ -1,7 +1,6 @@
 """Any OpenAI-compatible Chat Completions endpoint the user adds in the app (Settings › API Keys)."""
 
 import time
-from typing import Any
 
 import openai
 
@@ -21,7 +20,6 @@ class CustomBackend:
         effort: str,
         cache_key: str,
         max_output_tokens: int = 16000,
-        json_schema: dict[str, Any] | None = None,
         timeout: float = 90,
     ) -> Completion:
         start = time.monotonic()

@@ -20,13 +20,12 @@ src/bitfluent/          Python package (uv): service, CLI, engine, backends, tar
 prompts/                the rewriter's instructions: rewrite_core.md (text), rewrite_image.md (image prompts)
 app/                    the Mac app (Swift) and the scripts that build it with the embedded engine
 launchd/                LaunchAgent template for the service
-eval/                   model comparison harness (data, runs, reports Git-ignored)
 ```
 
 ### 1. Engine
 - Python, managed with `uv`, using the official SDKs: `anthropic`, `openai`, `google-genai`. It is an HTTP service on `127.0.0.1` that requires a random bearer token, and it keeps clients and HTTP connections warm.
 - **In the app** it runs as a child process that gets its keys from the app in memory (§9, §10).
-- **For development and the eval** it runs as a LaunchAgent (`bitfluent install-agent`) on a fixed port, with its token in a 0600 file under `~/Library/Application Support/Bitfluent/`. At start it reads the keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). In either mode no API key ever goes into an environment variable, a file or a log. A CLI (`bitfluent rewrite --target … < draft.txt`) calls this service.
+- **For development** it runs as a LaunchAgent (`bitfluent install-agent`) on a fixed port, with its token in a 0600 file under `~/Library/Application Support/Bitfluent/`. At start it reads the keys once with the 1Password CLI (`op read`) and passes them explicitly to each client (`api_key=`). In either mode no API key ever goes into an environment variable, a file or a log. A CLI (`bitfluent rewrite --target … < draft.txt`) calls this service.
 - `POST /v1/rewrite`: input is the text, the detected surface (bundle ID, URL, terminal process), the model label read from the app's picker if any, and optional context. Output is the rewrite, target, rewriter model, latency, token usage and cost.
 - Every original and rewrite is appended to a local `history.jsonl`, which "restore original", History and Stats read. When the file passes 5 MB it is renamed `history.jsonl.1` and the older files move up one number; at most three older files are kept, so once there are three, each rotation deletes the oldest. Settings can also delete entries older than a number of days (`history_keep_days`; 0 sets no age limit, but rotation still deletes the oldest file). Logs go to `~/Library/Logs/Bitfluent/`.
 
@@ -94,35 +93,6 @@ Claude cache writes cost 1.25× input with the 5-minute TTL and 2× with the 1-h
 - **ChatGPT's Work and Codex modes** both get the `codex` tag: Work mode is recognised by the composer's "Work with ChatGPT" title, Codex mode by a mode button titled "current mode: codex".
 - **Terminals:** a terminal exposes no text box, so a terminal agent's input line is read from the terminal's screen (Ghostty's screen file, Terminal and iTerm2 through AppleScript, other terminals by on-device text recognition). Pasting over a selection doesn't work there: the input is cleared with keystrokes (⌃E to its end, then one Backspace per character plus eight) before the rewrite is pasted.
 
-### 8. Model comparison (eval)
-**Data**
-- About 15–20 of the user's past dictations, from a read-only copy of their dictation app's history. Choose ones addressed to an AI model, 40–600 words.
-- Select them locally, with no API calls. Show the user the list (first line and length of each, plus the target you'd assume) and get approval before sending anything.
-- Data stays in `eval/data/`.
-
-**Rewriters (candidates)**
-- `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`
-- `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol`
-- `gemini-4-hydrogen`, `gemini-4-argon`
-
-Every candidate gets the same rewrite core and target guidance, at medium effort or its nearest equivalent. Record latency, tokens and cost for each call.
-
-**Judges:** `claude-fable-5-2`, `gpt-6-astra`, `gemini-4-carbon`, each scoring blind.
-- Per dictation, a judge sees the original, the target, the target's guidance, and all eight rewrites labelled A–H in random order.
-- It returns structured JSON. For each rewrite it lists:
-  - additions, omissions and meaning changes;
-  - 1–10 scores for faithfulness, order and clarity, removal of repetition, specificity from the user's own words, fit with the guidance for a chat message, adding nothing for missing details, and length;
-  - an overall score.
-- It also returns a ranking.
-- Run each judge twice with different orders to check for position bias. Report per-judge results too, so any self-preference shows.
-
-**Report** (`eval/reports/<date>/`, Markdown + HTML)
-- Per-candidate scores (mean and by judge), rank, judge agreement, latency p50 and p90, and cost per rewrite.
-- Side-by-side examples.
-- A recommended default rewriter per target lab, plus a fast alternative.
-
-**Budget:** about $10–15 per full run. The script stops before a call that would pass `--budget` ($20 by default).
-
 ### 9. Mac app (`app/`, Bitfluent.app)
 The native front end; it does what §6 describes, with OCR in process. Design: `design/round-3/` (`feedback.html` capsule and menu, `window.html` History, Stats and Settings, `first-run.html`); decisions are listed on its `index.html`.
 
@@ -161,7 +131,6 @@ The native front end; it does what §6 describes, with OCR in process. Design: `
 | `POST /v1/models/check` | `model`, `effort` | `ok`, `error`: one tiny call with the request a rewrite makes, to learn whether the model accepts it |
 | `POST /v1/guides/install` | | `started`: installs or updates the pack in the background |
 | `GET /v1/guides/status` | | `state` (`idle`, `running`, `done`, `failed`), `labs` (`lab`, `name`, `done`, `total`, `failed`, `last_changed`, `pages`), `pages`, `generated_at`, `path`, `managed_by` (`app` or `prompting-guides`), `error` |
-| `POST /v1/complete` | `model`, `system`, `user`, `effort`, optional `json_schema`, `cache_key`, `max_output_tokens`, `timeout`, `cache_ttl` | `text`, `model`, `usage`, `latency_ms`, `stop_reason`, `cost_usd`: a plain model call, for the eval's judges and candidates |
 | `POST /v1/reload` | | reads the settings and the pack again |
 
 The pack is `~/.agents/skills/prompting-guides` when that folder holds an `index.json` (kept current by its own watcher), otherwise `~/Library/Application Support/Bitfluent/prompting-guides`, which the engine installs on request and, while `guides_auto_update` is true, updates while it runs (hourly signal check, daily full refresh). When that pack has no `views/rewrite/`, the engine updates it at start whatever the setting. The custom provider is any OpenAI-compatible Chat Completions endpoint.

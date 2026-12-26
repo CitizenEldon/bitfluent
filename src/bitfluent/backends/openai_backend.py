@@ -2,7 +2,6 @@
 developers.openai.com/api/reference/resources/responses/methods/create.md and the 3.51 SDK."""
 
 import time
-from typing import Any
 
 import openai
 
@@ -24,7 +23,6 @@ class OpenAIBackend:
         effort: str,
         cache_key: str,
         max_output_tokens: int = 16000,
-        json_schema: dict[str, Any] | None = None,
         timeout: float = 90,
     ) -> Completion:
         # The system prompt goes in a developer message with an explicit cache breakpoint at its
@@ -37,16 +35,13 @@ class OpenAIBackend:
             },
             {"role": "user", "content": user},
         ]
-        text_cfg: dict[str, Any] = {"verbosity": "medium"}
-        if json_schema is not None:
-            text_cfg["format"] = {"type": "json_schema", "name": "result", "schema": json_schema, "strict": True}
         start = time.monotonic()
         try:
             resp = self.client.with_options(timeout=timeout).responses.create(
                 model=model,
                 input=input_items,
                 reasoning={"effort": effort},
-                text=text_cfg,
+                text={"verbosity": "medium"},
                 store=False,
                 prompt_cache_key=cache_key or None,
                 prompt_cache_options={"mode": "explicit", "ttl": CACHE_TTL},

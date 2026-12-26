@@ -29,19 +29,18 @@ class Prompt:
     cache_key: str
 
 
-def core_text(target: Target, template: str | None = None) -> str:
+def core_text(target: Target) -> str:
     core = IMAGE_CORE_FILE if target.lab in IMAGE_LABS else CORE_FILE
-    text = template if template is not None else core.read_text()
-    return text.replace("{target_model}", target.model).replace("{surface}", target.surface).strip()
+    return core.read_text().replace("{target_model}", target.model).replace("{surface}", target.surface).strip()
 
 
-def build(target: Target, guidance: str, draft: str, context: str = "", template: str | None = None) -> Prompt:
+def build(target: Target, guidance: str, draft: str, context: str = "") -> Prompt:
     # Long reference documents first, instructions after them (Anthropic long-context advice);
     # the whole system text is identical for every rewrite to the same target, so it caches.
     # Without guidance for the target, the rewrite instructions stand alone: the block they refer
     # to says none is supplied (not that the lab publishes none, which the pack can't know).
     guidance = guidance.strip() or NO_GUIDANCE
-    system = f"<guidance>\n{guidance}\n</guidance>\n\n{core_text(target, template)}"
+    system = f"<guidance>\n{guidance}\n</guidance>\n\n{core_text(target)}"
     parts = []
     if context.strip():
         parts.append(f"<context>\n{context.strip()}\n</context>")

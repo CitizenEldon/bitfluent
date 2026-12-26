@@ -1,7 +1,7 @@
 """Common shape for the three lab backends."""
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Protocol
 
 
 @dataclass
@@ -40,6 +40,5 @@ class Backend(Protocol):
         effort: str,
         cache_key: str,
         max_output_tokens: int = 16000,
-        json_schema: dict[str, Any] | None = None,
         timeout: float = 90,
     ) -> Completion: ...

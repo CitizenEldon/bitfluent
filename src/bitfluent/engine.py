@@ -159,16 +159,13 @@ class Engine:
         user: str,
         effort: str = "medium",
         cache_key: str = "",
-        json_schema: dict | None = None,
         max_output_tokens: int = 16000,
         timeout: float | None = None,
-        cache_ttl: str = "",
     ) -> Completion:
         provider = config_mod.provider_for(model, self.cfg)
         backend = self.backends.get(provider)
         if backend is None:
             raise BackendError(f"no API key loaded for {provider}")
-        extra = {"cache_ttl": cache_ttl} if cache_ttl and provider == "anthropic" else {}
         retries = int(self.cfg["service"].get("retries", 1))
         limit = "timeout_s" if effort in ("none", "minimal", "low") else "timeout_thinking_s"
         for attempt in range(retries + 1):
@@ -179,10 +176,8 @@ class Engine:
                     user=user,
                     effort=effort,
                     cache_key=cache_key,
-                    json_schema=json_schema,
                     max_output_tokens=max_output_tokens,
                     timeout=timeout or float(self.cfg["service"][limit]),
-                    **extra,
                 )
             except BackendError as exc:
                 if not exc.retryable or attempt == retries:
@@ -190,10 +185,10 @@ class Engine:
                 log.warning("retrying %s after: %s", model, exc)
         raise AssertionError("unreachable")
 
-    def cache_ttl(self, model: str, override: str = "") -> str:
+    def cache_ttl(self, model: str) -> str:
         provider = config_mod.provider_for(model, self.cfg)
         if provider == "anthropic":
-            return override or self.cfg.get("anthropic", {}).get("cache_ttl", "1h")
+            return self.cfg.get("anthropic", {}).get("cache_ttl", "1h")
         return "30m" if provider == "openai" else "5m"
 
     def canonical(self, model_key: str) -> str:
@@ -254,9 +249,7 @@ class Engine:
         context: str = "",
         lab: str = "",
         rewriter: dict | None = None,
-        core_template: str | None = None,
         log_history: bool = True,
-        cache_ttl: str = "",
         model_key: str = "",
         request_id: str = "",
     ) -> dict[str, Any]:
@@ -280,19 +273,18 @@ class Engine:
                 raise prompt.RewriteRejected("nothing to rewrite")
             found = self.guidance_for(target)
             result["guidance"] = {"sources": found.sources} | ({"gap": found.gap} if found.gap else {})
-            built = prompt.build(target, found.text, text, context, core_template)
+            built = prompt.build(target, found.text, text, context)
             comp = self.complete(
                 model=rw["model"],
                 system=built.system,
                 user=built.user,
                 effort=rw["effort"],
                 cache_key=built.cache_key,
-                cache_ttl=cache_ttl,
             )
             result["rewriter"]["served_by"] = comp.model
             result["usage"] = comp.usage
             result["model_latency_ms"] = comp.latency_ms
-            result["cost_usd"] = pricing.cost(rw["model"], comp.usage, self.cache_ttl(rw["model"], cache_ttl))
+            result["cost_usd"] = pricing.cost(rw["model"], comp.usage, self.cache_ttl(rw["model"]))
             result["raw"] = comp.text
             result["rewrite"] = prompt.extract(comp.text, text)
             result["ok"] = True

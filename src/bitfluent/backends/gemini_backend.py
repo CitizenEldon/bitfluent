@@ -23,7 +23,6 @@ class GeminiBackend:
         effort: str,
         cache_key: str,
         max_output_tokens: int = 32768,
-        json_schema: dict[str, Any] | None = None,
         timeout: float = 90,
     ) -> Completion:
         # Gemini 4 has implicit caching only (no explicit cache in Interactions). Google
@@ -35,8 +34,6 @@ class GeminiBackend:
             "store": False,  # interactions are stored by default (1 day free tier, 55 days paid)
             "generation_config": {"thinking_level": effort, "max_output_tokens": max(max_output_tokens, 32768)},
         }
-        if json_schema is not None:
-            kwargs["response_format"] = {"type": "text", "mime_type": "application/json", "schema": json_schema}
         start = time.monotonic()
         try:
             it = self.client.interactions.create(timeout=timeout, **kwargs)
